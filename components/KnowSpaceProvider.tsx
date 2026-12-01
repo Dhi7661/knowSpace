@@ -32,13 +32,19 @@ import {
   INITIAL_SUMMARY,
   INITIAL_TOOL_OUTPUTS,
   INITIAL_USAGE,
-  INITIAL_WORKSPACES,
 } from '@/lib/seed-data';
+import {
+  ApiWorkspace,
+  createWorkspace as createWorkspaceApi,
+  deleteWorkspace as deleteWorkspaceApi,
+  listWorkspaces,
+  updateWorkspace as updateWorkspaceApi,
+} from '@/lib/api/workspaces';
+import { useAuth } from './AuthProvider';
 
 const STORAGE_KEY = 'knowspace_state_v1';
 
-interface PersistedState {
-  workspaces: Workspace[];
+interface LocalPersistedState {
   documents: DocumentItem[];
   chats: ChatThread[];
   notes: NoteItem[];
@@ -54,6 +60,10 @@ interface PersistedState {
   usage: UsageMetrics;
 }
 
+interface PersistedState extends LocalPersistedState {
+  workspaces: Workspace[];
+}
+
 interface ToastState {
   id: number;
   message: string;
@@ -62,6 +72,9 @@ interface ToastState {
 
 interface KnowSpaceContextValue extends PersistedState {
   hydrated: boolean;
+  workspacesLoading: boolean;
+  workspacesError: string | null;
+  refreshWorkspaces: () => Promise<void>;
   toast: ToastState | null;
   dismissToast: () => void;
   showToast: (message: string, variant?: 'success' | 'error' | 'info') => void;
@@ -84,10 +97,15 @@ interface KnowSpaceContextValue extends PersistedState {
   createWorkspace: (input: {
     name: string;
     description: string;
-    visibility: 'Shared' | 'Private';
+    visibility?: 'Shared' | 'Private';
     accentStyle?: 'primary' | 'moss' | 'accent';
     icon?: 'analytics' | 'neurology' | 'strategy' | 'book';
-  }) => Workspace;
+  }) => Promise<Workspace>;
+  renameWorkspace: (
+    workspaceId: string,
+    input: { name?: string; description?: string | null }
+  ) => Promise<Workspace>;
+  deleteWorkspace: (workspaceId: string) => Promise<void>;
   togglePinWorkspace: (workspaceId: string) => void;
   createFolder: (workspaceId: string, name: string) => void;
 
@@ -144,8 +162,7 @@ interface KnowSpaceContextValue extends PersistedState {
   resetDemoWorkspaceData: () => void;
 }
 
-const DEFAULT_PERSISTED_STATE: PersistedState = {
-  workspaces: INITIAL_WORKSPACES,
+const DEFAULT_PERSISTED_STATE: LocalPersistedState = {
   documents: INITIAL_DOCUMENTS,
   chats: INITIAL_CHATS,
   notes: INITIAL_NOTES,
@@ -161,10 +178,36 @@ const DEFAULT_PERSISTED_STATE: PersistedState = {
   usage: INITIAL_USAGE,
 };
 
+function mapApiWorkspace(ws: ApiWorkspace): Workspace {
+  const updatedDate = new Date(ws.updatedAt);
+  return {
+    id: ws.id,
+    name: ws.name,
+    description: ws.description || 'No description provided.',
+    icon: 'book',
+    accentStyle: 'primary',
+    pinned: false,
+    visibility: 'Private',
+    memberCount: 1,
+    updatedLabel: Number.isNaN(updatedDate.getTime())
+      ? 'Just now'
+      : updatedDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    sortTimestamp: Number.isNaN(updatedDate.getTime()) ? Date.now() : updatedDate.getTime(),
+    storageMb: 0,
+    documentCount: ws.documentCount,
+    chatCount: ws.chatCount,
+    folders: [{ id: `f-${ws.id}`, name: 'General' }],
+  };
+}
+
 const KnowSpaceContext = createContext<KnowSpaceContextValue | null>(null);
 
 export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<PersistedState>(DEFAULT_PERSISTED_STATE);
+  const { user } = useAuth();
+  const [state, setState] = useState<LocalPersistedState>(DEFAULT_PERSISTED_STATE);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [workspacesLoading, setWorkspacesLoading] = useState(false);
+  const [workspacesError, setWorkspacesError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -173,6 +216,51 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
   const [isCreateWorkspaceOpen, setIsCreateWorkspaceOpen] = useState(false);
   const [isCommandSearchOpen, setIsCommandSearchOpen] = useState(false);
 
+  const refreshWorkspaces = useCallback(async () => {
+    if (!user) {
+      setWorkspaces([]);
+      setWorkspacesError(null);
+      return;
+    }
+    setWorkspacesLoading(true);
+    setWorkspacesError(null);
+    try {
+      const data = await listWorkspaces();
+      setWorkspaces(data.workspaces.map(mapApiWorkspace));
+    } catch (err) {
+      setWorkspacesError(
+        err instanceof Error ? err.message : 'Unable to load workspaces.'
+      );
+    } finally {
+      setWorkspacesLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    listWorkspaces()
+      .then((data) => {
+        if (!cancelled) {
+          setWorkspaces(data.workspaces.map(mapApiWorkspace));
+          setWorkspacesError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setWorkspacesError(
+            err instanceof Error ? err.message : 'Unable to load workspaces.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setWorkspacesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   // Load persisted state from localStorage once on mount
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -180,9 +268,11 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<PersistedState>;
+          const { workspaces: _ignored, ...rest } = parsed;
+          void _ignored;
           setState((prev) => ({
             ...prev,
-            ...parsed,
+            ...rest,
           }));
         }
       } catch {
@@ -261,55 +351,79 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
   const closeCommandSearch = useCallback(() => setIsCommandSearchOpen(false), []);
 
   const createWorkspace = useCallback(
-    (input: {
+    async (input: {
       name: string;
       description: string;
-      visibility: 'Shared' | 'Private';
+      visibility?: 'Shared' | 'Private';
       accentStyle?: 'primary' | 'moss' | 'accent';
       icon?: 'analytics' | 'neurology' | 'strategy' | 'book';
     }) => {
-      const ws: Workspace = {
-        id: `ws-${Date.now()}`,
+      const data = await createWorkspaceApi({
         name: input.name.trim(),
-        description:
-          input.description.trim() ||
-          'Curated document collection and citation-grounded research notes.',
-        icon: input.icon || 'book',
-        accentStyle: input.accentStyle || 'primary',
-        pinned: false,
-        visibility: input.visibility,
-        memberCount: input.visibility === 'Shared' ? 2 : 1,
-        updatedLabel: 'Just now',
-        sortTimestamp: Date.now(),
-        storageMb: 0,
-        folders: [{ id: `f-${Date.now()}`, name: 'General' }],
+        description: input.description.trim() || undefined,
+      });
+      const ws = {
+        ...mapApiWorkspace(data.workspace),
+        ...(input.visibility ? { visibility: input.visibility } : {}),
+        ...(input.accentStyle ? { accentStyle: input.accentStyle } : {}),
+        ...(input.icon ? { icon: input.icon } : {}),
       };
-      setState((prev) => ({
-        ...prev,
-        workspaces: [ws, ...prev.workspaces],
-      }));
+      setWorkspaces((prev) => [ws, ...prev]);
       showToast(`Created workspace "${ws.name}"`);
       return ws;
     },
     [showToast]
   );
 
+  const renameWorkspace = useCallback(
+    async (
+      workspaceId: string,
+      input: { name?: string; description?: string | null }
+    ) => {
+      const data = await updateWorkspaceApi(workspaceId, input);
+      const updated = mapApiWorkspace(data.workspace);
+      setWorkspaces((prev) =>
+        prev.map((ws) =>
+          ws.id === workspaceId
+            ? {
+                ...ws,
+                name: updated.name,
+                description: updated.description,
+                updatedLabel: updated.updatedLabel,
+                sortTimestamp: updated.sortTimestamp,
+                documentCount: updated.documentCount,
+                chatCount: updated.chatCount,
+              }
+            : ws
+        )
+      );
+      showToast(`Updated workspace "${updated.name}"`);
+      return updated;
+    },
+    [showToast]
+  );
+
+  const deleteWorkspace = useCallback(
+    async (workspaceId: string) => {
+      await deleteWorkspaceApi(workspaceId);
+      setWorkspaces((prev) => prev.filter((ws) => ws.id !== workspaceId));
+      showToast('Workspace deleted', 'info');
+    },
+    [showToast]
+  );
+
   const togglePinWorkspace = useCallback((workspaceId: string) => {
-    setState((prev) => ({
-      ...prev,
-      workspaces: prev.workspaces.map((ws) =>
-        ws.id === workspaceId ? { ...ws, pinned: !ws.pinned } : ws
-      ),
-    }));
+    setWorkspaces((prev) =>
+      prev.map((ws) => (ws.id === workspaceId ? { ...ws, pinned: !ws.pinned } : ws))
+    );
   }, []);
 
   const createFolder = useCallback(
     (workspaceId: string, name: string) => {
       const trimmed = name.trim();
       if (!trimmed) return;
-      setState((prev) => ({
-        ...prev,
-        workspaces: prev.workspaces.map((ws) => {
+      setWorkspaces((prev) =>
+        prev.map((ws) => {
           if (ws.id !== workspaceId) return ws;
           if (ws.folders.some((f) => f.name.toLowerCase() === trimmed.toLowerCase())) {
             return ws;
@@ -320,8 +434,8 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
             sortTimestamp: Date.now(),
             folders: [...ws.folders, { id: `f-${Date.now()}`, name: trimmed }],
           };
-        }),
-      }));
+        })
+      );
       showToast(`Folder "${trimmed}" added`);
     },
     [showToast]
@@ -329,8 +443,8 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
 
   const addDocument = useCallback(
     (doc: DocumentItem) => {
+      const sizeMb = Math.max(1, Math.round(doc.sizeBytes / (1024 * 1024)));
       setState((prev) => {
-        const sizeMb = Math.max(1, Math.round(doc.sizeBytes / (1024 * 1024)));
         const newActivity: ActivityItem = {
           id: `act-${Date.now()}`,
           icon: 'upload_file',
@@ -343,16 +457,6 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           documents: [doc, ...prev.documents],
-          workspaces: prev.workspaces.map((ws) =>
-            ws.id === doc.workspaceId
-              ? {
-                  ...ws,
-                  updatedLabel: 'Just now',
-                  sortTimestamp: Date.now(),
-                  storageMb: ws.storageMb + sizeMb,
-                }
-              : ws
-          ),
           activities: [newActivity, ...prev.activities.slice(0, 14)],
           usage: {
             ...prev.usage,
@@ -361,6 +465,18 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
           },
         };
       });
+      setWorkspaces((prev) =>
+        prev.map((ws) =>
+          ws.id === doc.workspaceId
+            ? {
+                ...ws,
+                updatedLabel: 'Just now',
+                sortTimestamp: Date.now(),
+                storageMb: ws.storageMb + sizeMb,
+              }
+            : ws
+        )
+      );
       showToast(`Indexed "${doc.title}"`);
     },
     [showToast]
@@ -427,7 +543,7 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
       const newThread: ChatThread = {
         id: `chat-${Date.now()}`,
         title: title?.trim() || `Discussion on ${doc?.title || 'Document'}`,
-        workspaceId: doc?.workspaceId || state.workspaces[0]?.id || 'ws-product',
+        workspaceId: doc?.workspaceId || workspaces[0]?.id || '',
         documentId: doc?.id || documentId,
         dateGroup: 'Today',
         timeLabel: 'Just now',
@@ -439,7 +555,7 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
       }));
       return newThread;
     },
-    [state.documents, state.workspaces]
+    [state.documents, workspaces]
   );
 
   const appendChatMessages = useCallback(
@@ -491,7 +607,7 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
       const note: NoteItem = {
         id: `note-${Date.now()}`,
         title: partial?.title || 'Untitled Research Note',
-        workspaceId: partial?.workspaceId || state.workspaces[0]?.id || 'ws-product',
+        workspaceId: partial?.workspaceId || workspaces[0]?.id || '',
         documentId: partial?.documentId,
         tags: partial?.tags || ['#research'],
         updatedLabel: 'Updated just now',
@@ -509,7 +625,7 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
       showToast(`Created note "${note.title}"`);
       return note;
     },
-    [state.workspaces, showToast]
+    [workspaces, showToast]
   );
 
   const saveNote = useCallback(
@@ -749,10 +865,18 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
     showToast('All workspace data reset to clean state', 'info');
   }, [showToast]);
 
+  const visibleWorkspaces = user ? workspaces : [];
+  const visibleWorkspacesLoading = user ? workspacesLoading : false;
+  const visibleWorkspacesError = user ? workspacesError : null;
+
   return (
     <KnowSpaceContext.Provider
       value={{
         ...state,
+        workspaces: visibleWorkspaces,
+        workspacesLoading: visibleWorkspacesLoading,
+        workspacesError: visibleWorkspacesError,
+        refreshWorkspaces,
         hydrated,
         toast,
         dismissToast,
@@ -768,6 +892,8 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         openCommandSearch,
         closeCommandSearch,
         createWorkspace,
+        renameWorkspace,
+        deleteWorkspace,
         togglePinWorkspace,
         createFolder,
         addDocument,

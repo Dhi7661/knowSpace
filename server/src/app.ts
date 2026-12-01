@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { AppError } from './lib/errors';
 import { requireCsrfHeader } from './middleware/csrf';
 import { createAuthRouter } from './modules/auth/routes';
+import { createWorkspacesRouter } from './modules/workspaces/routes';
 
 export interface AppOptions {
   clientOrigin: string;
@@ -52,6 +53,7 @@ export function createApp({
       isTest,
     })
   );
+  app.use('/api/workspaces', createWorkspacesRouter(jwtSecret));
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({

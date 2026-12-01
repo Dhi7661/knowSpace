@@ -10,6 +10,9 @@ import { WorkspaceGlyph } from '@/components/WorkspaceIcon';
 export default function WorkspacesOverviewPage() {
   const {
     workspaces,
+    workspacesLoading,
+    workspacesError,
+    refreshWorkspaces,
     documents,
     openCreateWorkspaceModal,
     togglePinWorkspace,
@@ -45,9 +48,13 @@ export default function WorkspacesOverviewPage() {
       );
     });
 
-    return [...list].sort((a, b) => {
+      return [...list].sort((a, b) => {
       if (sortBy === 'name') return a.name.localeCompare(b.name);
-      if (sortBy === 'docs') return (docCountMap[b.id] || 0) - (docCountMap[a.id] || 0);
+      if (sortBy === 'docs') {
+        const docsB = b.documentCount ?? docCountMap[b.id] ?? 0;
+        const docsA = a.documentCount ?? docCountMap[a.id] ?? 0;
+        return docsB - docsA;
+      }
       return b.sortTimestamp - a.sortTimestamp;
     });
   }, [workspaces, query, tab, sortBy, docCountMap]);
@@ -170,7 +177,7 @@ export default function WorkspacesOverviewPage() {
                 <div className="pt-3 border-t border-outline-variant flex items-center justify-between gap-3 text-xs text-on-surface-variant">
                   <div className="flex items-center gap-3">
                     <span className="font-mono tabular-nums text-on-surface">
-                      {docCountMap[ws.id] || 0} documents
+                      {ws.documentCount ?? docCountMap[ws.id] ?? 0} documents
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Users className="w-3.5 h-3.5" />
@@ -214,9 +221,26 @@ export default function WorkspacesOverviewPage() {
           </span>
         </div>
 
-        {filteredWorkspaces.length === 0 ? (
+        {workspacesLoading && workspaces.length === 0 ? (
           <div className="p-8 text-center text-sm text-on-surface-variant">
-            No workspaces match your current filters.
+            Loading workspaces...
+          </div>
+        ) : workspacesError ? (
+          <div className="p-6 flex items-center justify-between gap-3 bg-error-container">
+            <span className="text-xs text-on-error-container">{workspacesError}</span>
+            <button
+              type="button"
+              onClick={() => void refreshWorkspaces()}
+              className="h-8 px-3 rounded bg-surface border border-outline-variant text-xs font-medium text-on-surface hover:bg-moss-tint"
+            >
+              Retry
+            </button>
+          </div>
+        ) : filteredWorkspaces.length === 0 ? (
+          <div className="p-8 text-center text-sm text-on-surface-variant">
+            {workspaces.length === 0
+              ? 'No workspaces yet. Create one to get started.'
+              : 'No workspaces match your current filters.'}
           </div>
         ) : (
           <div className="divide-y divide-outline-variant">
@@ -250,7 +274,7 @@ export default function WorkspacesOverviewPage() {
 
                 <div className="md:col-span-2">
                   <span className="font-mono text-xs text-on-surface tabular-nums">
-                    {docCountMap[ws.id] || 0} docs
+                    {ws.documentCount ?? docCountMap[ws.id] ?? 0} docs
                   </span>
                 </div>
 

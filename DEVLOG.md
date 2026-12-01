@@ -28,9 +28,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M2: Workspaces and dashboard
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Shared workspace ownership helper (`server/src/middleware/ownership.ts`) returning 404 for non-owners, strict `validateParams` + `validateBody` Zod validation, workspace CRUD endpoints (`GET/POST /api/workspaces`, `GET/PATCH/DELETE /api/workspaces/:id`) with document/chat counts, `lib/api/workspaces.ts`, and wired Dashboard + Workspaces pages (create, list, rename, delete) to the live API while removing `INITIAL_WORKSPACES` and `localStorage` workspace persistence.
+- **Broke:** `@types/express` v5 types `req.params.id` as `string | string[]`, which initially broke `tsc` on route handlers.
+- **Learned:** Reading the verified `req.workspace!.id` attached by `requireWorkspaceOwner` keeps route handlers type-safe and guarantees ownership was checked first.
 
 ## M3: Upload and document library
 

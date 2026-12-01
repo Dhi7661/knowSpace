@@ -13,21 +13,31 @@ export function CreateWorkspaceModal() {
   const [description, setDescription] = useState('');
   const [visibility, setVisibility] = useState<'Shared' | 'Private'>('Shared');
   const [icon, setIcon] = useState<'analytics' | 'neurology' | 'strategy' | 'book'>('analytics');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    createWorkspace({
-      name,
-      description,
-      visibility,
-      icon,
-      accentStyle: visibility === 'Shared' ? 'primary' : 'moss',
-    });
-    setName('');
-    setDescription('');
-    setVisibility('Shared');
-    closeCreateWorkspaceModal();
+    if (!name.trim() || submitting) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      await createWorkspace({
+        name,
+        description,
+        visibility,
+        icon,
+        accentStyle: visibility === 'Shared' ? 'primary' : 'moss',
+      });
+      setName('');
+      setDescription('');
+      setVisibility('Shared');
+      closeCreateWorkspaceModal();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create workspace.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -127,6 +137,12 @@ export function CreateWorkspaceModal() {
                 </label>
               </div>
 
+              {error && (
+                <div className="p-3 rounded bg-error-container text-xs text-on-error-container">
+                  {error}
+                </div>
+              )}
+
               <div className="pt-2 border-t border-outline-variant flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -137,9 +153,10 @@ export function CreateWorkspaceModal() {
                 </button>
                 <button
                   type="submit"
-                  className="h-9 px-4 rounded bg-primary text-on-primary text-sm font-medium hover:bg-primary-hover"
+                  disabled={submitting}
+                  className="h-9 px-4 rounded bg-primary text-on-primary text-sm font-medium hover:bg-primary-hover disabled:opacity-50"
                 >
-                  Create workspace
+                  {submitting ? 'Creating...' : 'Create workspace'}
                 </button>
               </div>
             </form>

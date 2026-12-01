@@ -28,6 +28,7 @@ This file mirrors section 9 of the build plan. When the routes exist, the server
 | GET | `/api/auth/me` | none | 200 `{ user }` | |
 | DELETE | `/api/auth/me` | none | 204 | Deletes the user and all their data and files |
 | GET | `/api/workspaces` | none | 200 `{ workspaces }` | Includes document and chat counts |
+| GET | `/api/workspaces/:id` | none | 200 `{ workspace }` | Owner only; 404 otherwise |
 | POST | `/api/workspaces` | name, description? | 201 `{ workspace }` | |
 | PATCH | `/api/workspaces/:id` | name?, description? | 200 `{ workspace }` | |
 | DELETE | `/api/workspaces/:id` | none | 204 | Deletes documents, chats, and files |

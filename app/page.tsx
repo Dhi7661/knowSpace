@@ -11,7 +11,9 @@ import {
   Upload,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { useAuth } from '@/components/AuthProvider';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
+import { FEATURES } from '@/lib/features';
 import {
   ActivityGlyph,
   DocumentFileGlyph,
@@ -20,9 +22,13 @@ import {
 } from '@/components/WorkspaceIcon';
 
 export default function DashboardPage() {
+  const { user } = useAuth();
   const {
     accountSettings,
     workspaces,
+    workspacesLoading,
+    workspacesError,
+    refreshWorkspaces,
     documents,
     activities,
     openUploadModal,
@@ -33,7 +39,7 @@ export default function DashboardPage() {
 
   const [showEmptyPreview, setShowEmptyPreview] = useState(false);
 
-  const firstName = accountSettings.fullName.split(/\s+/)[0] || 'Alex';
+  const firstName = (user?.name || accountSettings.fullName).split(/\s+/)[0] || 'there';
 
   const workspaceDocCounts = useMemo(() => {
     const map: Record<string, number> = {};
@@ -90,13 +96,15 @@ export default function DashboardPage() {
             <MessageSquare className="w-4 h-4 shrink-0" />
             <span>Ask AI</span>
           </Link>
-          <Link
-            href="/notes"
-            className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded bg-surface-container text-on-surface border border-outline-variant text-[13px] font-medium hover:bg-moss-tint transition-colors whitespace-nowrap shrink-0"
-          >
-            <NotebookPen className="w-4 h-4 shrink-0" />
-            <span>Create notes</span>
-          </Link>
+          {FEATURES.notes && (
+            <Link
+              href="/notes"
+              className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded bg-surface-container text-on-surface border border-outline-variant text-[13px] font-medium hover:bg-moss-tint transition-colors whitespace-nowrap shrink-0"
+            >
+              <NotebookPen className="w-4 h-4 shrink-0" />
+              <span>Create notes</span>
+            </Link>
+          )}
         </div>
       </section>
 
@@ -118,6 +126,40 @@ export default function DashboardPage() {
               </Link>
             </div>
 
+            {workspacesLoading && workspaces.length === 0 ? (
+              <div className="bg-surface-container border border-outline-variant rounded-md p-6 text-sm text-on-surface-variant">
+                Loading workspaces...
+              </div>
+            ) : workspacesError ? (
+              <div className="bg-error-container border border-outline-variant rounded-md p-5 flex items-center justify-between gap-3">
+                <span className="text-xs text-on-error-container">{workspacesError}</span>
+                <button
+                  type="button"
+                  onClick={() => void refreshWorkspaces()}
+                  className="h-8 px-3 rounded bg-surface border border-outline-variant text-xs font-medium text-on-surface hover:bg-moss-tint"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : workspaces.length === 0 ? (
+              <div className="bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="font-title text-sm font-semibold text-on-surface">
+                    No workspaces yet
+                  </h3>
+                  <p className="text-xs text-on-surface-variant mt-0.5">
+                    Create your first workspace to organize documents and start asking questions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateWorkspaceModal}
+                  className="h-9 px-4 rounded bg-primary text-on-primary text-xs font-medium hover:bg-primary-hover whitespace-nowrap shrink-0 self-start sm:self-auto"
+                >
+                  Create workspace
+                </button>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
               {featuredWorkspace && (
                 <Link
@@ -139,7 +181,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="flex sm:flex-col sm:items-end justify-between gap-1 shrink-0 sm:pl-4 sm:border-l sm:border-outline-variant">
                     <span className="font-mono text-xs text-on-surface tabular-nums whitespace-nowrap">
-                      {workspaceDocCounts[featuredWorkspace.id] || 0} documents
+                      {featuredWorkspace.documentCount ?? workspaceDocCounts[featuredWorkspace.id] ?? 0} documents
                     </span>
                     <span className="text-[11px] text-on-surface-variant whitespace-nowrap">
                       Updated {featuredWorkspace.updatedLabel}
@@ -170,7 +212,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="pt-2.5 border-t border-outline-variant flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                      {workspaceDocCounts[ws.id] || 0} documents
+                      {ws.documentCount ?? workspaceDocCounts[ws.id] ?? 0} documents
                     </span>
                     <span className="text-[11px] text-on-surface-variant">
                       Updated {ws.updatedLabel}
@@ -179,6 +221,7 @@ export default function DashboardPage() {
                 </Link>
               ))}
             </div>
+            )}
           </section>
 
           {/* Recent Documents Table */}

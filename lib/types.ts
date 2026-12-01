@@ -49,6 +49,8 @@ export interface Workspace {
   updatedLabel: string;
   sortTimestamp: number;
   storageMb: number;
+  documentCount?: number;
+  chatCount?: number;
   folders: {
     id: string;
     name: string;

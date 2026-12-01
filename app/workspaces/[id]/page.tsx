@@ -2,12 +2,15 @@
 
 import React, { use, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Folder,
   FolderPlus,
   LayoutGrid,
   List,
+  Pencil,
   Search,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -24,14 +27,18 @@ export default function WorkspaceDetailsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const router = useRouter();
   const {
     workspaces,
+    workspacesLoading,
     documents,
     openUploadModal,
     createFolder,
+    renameWorkspace,
+    deleteWorkspace,
   } = useKnowSpace();
 
-  const workspace = workspaces.find((w) => w.id === id) || workspaces[0];
+  const workspace = workspaces.find((w) => w.id === id);
 
   const [query, setQuery] = useState('');
   const [selectedFolder, setSelectedFolder] = useState<string>('ALL');
@@ -41,6 +48,13 @@ export default function WorkspaceDetailsPage({
 
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [folderInput, setFolderInput] = useState('');
+
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameName, setRenameName] = useState('');
+  const [renameDesc, setRenameDesc] = useState('');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const workspaceDocs = useMemo(
     () => documents.filter((d) => d.workspaceId === workspace?.id),
@@ -68,6 +82,16 @@ export default function WorkspaceDetailsPage({
     );
   }, [workspaceDocs, selectedFolder, typeFilter, query, sortBy]);
 
+  if (workspacesLoading && !workspace) {
+    return (
+      <AppShell breadcrumbs={[{ label: 'Workspaces', href: '/workspaces' }, { label: 'Loading...' }]}>
+        <div className="bg-surface-container border border-outline-variant rounded-md p-8 text-center text-sm text-on-surface-variant">
+          Loading workspace...
+        </div>
+      </AppShell>
+    );
+  }
+
   if (!workspace) {
     return (
       <AppShell breadcrumbs={[{ label: 'Workspaces', href: '/workspaces' }, { label: 'Not found' }]}>
@@ -80,6 +104,37 @@ export default function WorkspaceDetailsPage({
       </AppShell>
     );
   }
+
+  const handleRenameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renameName.trim() || actionBusy) return;
+    setActionError(null);
+    setActionBusy(true);
+    try {
+      await renameWorkspace(workspace.id, {
+        name: renameName.trim(),
+        description: renameDesc.trim() || null,
+      });
+      setRenameOpen(false);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to rename workspace.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleDeleteWorkspace = async () => {
+    if (actionBusy) return;
+    setActionError(null);
+    setActionBusy(true);
+    try {
+      await deleteWorkspace(workspace.id);
+      router.replace('/workspaces');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to delete workspace.');
+      setActionBusy(false);
+    }
+  };
 
   const handleCreateFolder = (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,6 +176,34 @@ export default function WorkspaceDetailsPage({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => {
+              setRenameName(workspace.name);
+              setRenameDesc(
+                workspace.description === 'No description provided.'
+                  ? ''
+                  : workspace.description
+              );
+              setRenameOpen((p) => !p);
+              setConfirmDeleteOpen(false);
+            }}
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-moss-tint whitespace-nowrap"
+          >
+            <Pencil className="w-4 h-4" />
+            <span>Rename</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmDeleteOpen((p) => !p);
+              setRenameOpen(false);
+            }}
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-error hover:bg-error-container whitespace-nowrap"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Delete</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setNewFolderOpen((p) => !p)}
             className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-moss-tint whitespace-nowrap"
           >
@@ -137,6 +220,76 @@ export default function WorkspaceDetailsPage({
           </button>
         </div>
       </section>
+
+      {actionError && (
+        <div className="p-3 rounded bg-error-container text-xs text-on-error-container">
+          {actionError}
+        </div>
+      )}
+
+      {renameOpen && (
+        <form
+          onSubmit={handleRenameSubmit}
+          className="bg-surface-container border border-outline-variant rounded-md p-4 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3"
+        >
+          <input
+            type="text"
+            required
+            value={renameName}
+            onChange={(e) => setRenameName(e.target.value)}
+            placeholder="Workspace name"
+            className="flex-1 min-w-48 h-9 px-3 rounded bg-surface border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-secondary"
+          />
+          <input
+            type="text"
+            value={renameDesc}
+            onChange={(e) => setRenameDesc(e.target.value)}
+            placeholder="Description (optional)"
+            className="flex-1 min-w-52 h-9 px-3 rounded bg-surface border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-secondary"
+          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setRenameOpen(false)}
+              className="h-9 px-3 rounded border border-outline-variant bg-surface text-xs text-on-surface"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={actionBusy}
+              className="h-9 px-4 rounded bg-primary text-on-primary text-xs font-medium hover:bg-primary-hover disabled:opacity-50"
+            >
+              {actionBusy ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {confirmDeleteOpen && (
+        <div className="bg-surface-container border border-error/40 rounded-md p-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-on-surface">
+            Delete workspace <strong>{workspace.name}</strong> and all its documents and chats?
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmDeleteOpen(false)}
+              className="h-8 px-3 rounded border border-outline-variant bg-surface text-xs text-on-surface"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={actionBusy}
+              onClick={() => void handleDeleteWorkspace()}
+              className="h-8 px-3 rounded bg-error text-on-error text-xs font-medium disabled:opacity-50"
+            >
+              {actionBusy ? 'Deleting...' : 'Confirm delete'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Inline Create Folder Bar */}
       {newFolderOpen && (

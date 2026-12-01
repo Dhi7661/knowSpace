@@ -4,7 +4,7 @@ Instructions for AI coding assistants working in this repository. Read this befo
 
 ## Project
 
-KnowSpace AI: chat with your own documents, with numbered citations. Build plan: `KnowSpace-AI-Build-Plan-Nextjs-v1_1.md` (version 1.1). Current milestone: [M0].
+KnowSpace AI: chat with your own documents, with numbered citations. Build plan: `KnowSpace-AI-Build-Plan-Nextjs-v1_1.md` (version 1.1). Current milestone: [M2].
 
 ## Stack (don't change without updating docs/DECISIONS.md)
 
