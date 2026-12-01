@@ -1,0 +1,373 @@
+'use client';
+
+import React, { use, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  Folder,
+  FolderPlus,
+  LayoutGrid,
+  List,
+  Search,
+  Upload,
+} from 'lucide-react';
+import { AppShell } from '@/components/AppShell';
+import { useKnowSpace } from '@/components/KnowSpaceProvider';
+import {
+  DocumentFileGlyph,
+  DocumentStatusBadge,
+  WorkspaceGlyph,
+} from '@/components/WorkspaceIcon';
+
+export default function WorkspaceDetailsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const {
+    workspaces,
+    documents,
+    openUploadModal,
+    createFolder,
+  } = useKnowSpace();
+
+  const workspace = workspaces.find((w) => w.id === id) || workspaces[0];
+
+  const [query, setQuery] = useState('');
+  const [selectedFolder, setSelectedFolder] = useState<string>('ALL');
+  const [typeFilter, setTypeFilter] = useState<string>('ALL');
+  const [sortBy, setSortBy] = useState<'recent' | 'title'>('recent');
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [folderInput, setFolderInput] = useState('');
+
+  const workspaceDocs = useMemo(
+    () => documents.filter((d) => d.workspaceId === workspace?.id),
+    [documents, workspace?.id]
+  );
+
+  const folderDocCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const d of workspaceDocs) {
+      map[d.folderName] = (map[d.folderName] || 0) + 1;
+    }
+    return map;
+  }, [workspaceDocs]);
+
+  const filteredDocs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = workspaceDocs.filter((d) => {
+      if (selectedFolder !== 'ALL' && d.folderName !== selectedFolder) return false;
+      if (typeFilter !== 'ALL' && d.fileType !== typeFilter) return false;
+      if (q && !d.title.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    return [...list].sort((a, b) =>
+      sortBy === 'title' ? a.title.localeCompare(b.title) : b.sortTimestamp - a.sortTimestamp
+    );
+  }, [workspaceDocs, selectedFolder, typeFilter, query, sortBy]);
+
+  if (!workspace) {
+    return (
+      <AppShell breadcrumbs={[{ label: 'Workspaces', href: '/workspaces' }, { label: 'Not found' }]}>
+        <div className="bg-surface-container border border-outline-variant rounded-md p-8 text-center">
+          <p className="text-sm text-on-surface-variant">Workspace not found.</p>
+          <Link href="/workspaces" className="text-xs font-medium text-primary hover:underline mt-2 inline-block">
+            Back to Workspaces
+          </Link>
+        </div>
+      </AppShell>
+    );
+  }
+
+  const handleCreateFolder = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!folderInput.trim()) return;
+    createFolder(workspace.id, folderInput);
+    setFolderInput('');
+    setNewFolderOpen(false);
+  };
+
+  return (
+    <AppShell
+      breadcrumbs={[
+        { label: 'Workspaces', href: '/workspaces' },
+        { label: workspace.name },
+      ]}
+    >
+      {/* Workspace Header */}
+      <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-outline-variant">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+            <WorkspaceGlyph icon={workspace.icon} className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-headline text-xl font-semibold text-on-surface tracking-tight">
+                {workspace.name}
+              </h1>
+              <span className="font-mono text-xs px-2 py-0.5 rounded-sm bg-moss-tint border border-outline-variant text-on-surface tabular-nums">
+                {workspaceDocs.length} documents
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded-sm bg-surface-container border border-outline-variant text-on-surface-variant">
+                {workspace.visibility}
+              </span>
+            </div>
+            <p className="text-sm text-on-surface-variant mt-0.5">{workspace.description}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setNewFolderOpen((p) => !p)}
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-moss-tint whitespace-nowrap"
+          >
+            <FolderPlus className="w-4 h-4" />
+            <span>Create folder</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openUploadModal(workspace.id)}
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-primary text-on-primary text-[13px] font-medium hover:bg-primary-hover whitespace-nowrap"
+          >
+            <Upload className="w-4 h-4" />
+            <span>Upload documents</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Inline Create Folder Bar */}
+      {newFolderOpen && (
+        <form
+          onSubmit={handleCreateFolder}
+          className="bg-surface-container border border-outline-variant rounded-md p-4 flex flex-wrap items-center gap-3"
+        >
+          <input
+            type="text"
+            autoFocus
+            value={folderInput}
+            onChange={(e) => setFolderInput(e.target.value)}
+            placeholder="New folder name (e.g. Q1 Interviews)"
+            className="flex-1 min-w-52 h-9 px-3 rounded bg-surface border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-secondary"
+          />
+          <button
+            type="submit"
+            className="h-9 px-4 rounded bg-primary text-on-primary text-xs font-medium hover:bg-primary-hover"
+          >
+            Add folder
+          </button>
+          <button
+            type="button"
+            onClick={() => setNewFolderOpen(false)}
+            className="h-9 px-3 rounded border border-outline-variant bg-surface text-xs text-on-surface hover:bg-moss-tint"
+          >
+            Cancel
+          </button>
+        </form>
+      )}
+
+      {/* Folders Grid */}
+      <section className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between">
+          <h2 className="font-headline text-sm font-semibold text-on-surface uppercase tracking-wide">
+            Folders
+          </h2>
+          {selectedFolder !== 'ALL' && (
+            <button
+              type="button"
+              onClick={() => setSelectedFolder('ALL')}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Show all folders
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {workspace.folders.map((folder) => {
+            const active = selectedFolder === folder.name;
+            return (
+              <button
+                key={folder.id}
+                type="button"
+                onClick={() => setSelectedFolder(active ? 'ALL' : folder.name)}
+                className={`p-3.5 rounded-md border text-left transition-colors flex items-center justify-between gap-2 ${
+                  active
+                    ? 'bg-moss-selected border-secondary text-on-surface'
+                    : 'bg-surface-container border-outline-variant hover:bg-moss-tint'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Folder className="w-4 h-4 text-primary shrink-0" />
+                  <span className="text-xs font-semibold text-on-surface truncate">
+                    {folder.name}
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] text-on-surface-variant tabular-nums shrink-0">
+                  {folderDocCounts[folder.name] || 0}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Filter & View Switcher */}
+      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex items-center flex-1 max-w-sm">
+          <Search className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search documents in workspace..."
+            className="w-full h-9 pl-9 pr-3 rounded bg-surface-container border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-secondary"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter by file type"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="h-9 px-3 rounded bg-surface-container border border-outline-variant text-xs text-on-surface"
+          >
+            <option value="ALL">All types</option>
+            <option value="PDF">PDF</option>
+            <option value="DOCX">DOCX</option>
+            <option value="MD">Markdown</option>
+            <option value="TXT">Text</option>
+          </select>
+
+          <select
+            aria-label="Sort documents"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'recent' | 'title')}
+            className="h-9 px-3 rounded bg-surface-container border border-outline-variant text-xs text-on-surface"
+          >
+            <option value="recent">Newest first</option>
+            <option value="title">Title (A–Z)</option>
+          </select>
+
+          <div className="flex items-center border border-outline-variant rounded bg-surface-container p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-label="List view"
+              className={`p-1.5 rounded-sm ${
+                viewMode === 'list' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              aria-label="Grid view"
+              className={`p-1.5 rounded-sm ${
+                viewMode === 'grid' ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Document Collection */}
+      {filteredDocs.length === 0 ? (
+        <div className="bg-surface-container border border-outline-variant rounded-md p-8 text-center flex flex-col items-center gap-2">
+          <p className="text-sm font-medium text-on-surface">No documents in this view</p>
+          <p className="text-xs text-on-surface-variant">
+            Upload a document to this workspace or clear folder filters.
+          </p>
+        </div>
+      ) : viewMode === 'list' ? (
+        <section className="bg-surface-container border border-outline-variant rounded-md overflow-hidden">
+          <div className="hidden md:grid grid-cols-12 gap-3 px-5 py-2.5 bg-surface-container-high border-b border-outline-variant">
+            <span className="col-span-5 text-[11px] font-medium text-on-surface-variant uppercase">
+              Document
+            </span>
+            <span className="col-span-2 text-[11px] font-medium text-on-surface-variant uppercase">
+              Folder
+            </span>
+            <span className="col-span-1 text-[11px] font-medium text-on-surface-variant uppercase">
+              Size
+            </span>
+            <span className="col-span-2 text-[11px] font-medium text-on-surface-variant uppercase">
+              Uploaded
+            </span>
+            <span className="col-span-2 text-[11px] font-medium text-on-surface-variant uppercase text-right">
+              Status
+            </span>
+          </div>
+          <div className="divide-y divide-outline-variant">
+            {filteredDocs.map((doc) => (
+              <Link
+                key={doc.id}
+                href={`/documents/${doc.id}`}
+                className="px-5 py-3 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center hover:bg-moss-tint transition-colors"
+              >
+                <div className="md:col-span-5 flex items-center gap-2.5 min-w-0">
+                  <DocumentFileGlyph
+                    fileType={doc.fileType}
+                    status={doc.status}
+                    className="w-4 h-4 shrink-0"
+                  />
+                  <span className="font-title text-sm font-semibold text-on-surface truncate">
+                    {doc.title}
+                  </span>
+                </div>
+                <div className="md:col-span-2 text-xs text-on-surface-variant truncate">
+                  {doc.folderName}
+                </div>
+                <div className="md:col-span-1 font-mono text-xs text-on-surface-variant tabular-nums">
+                  {doc.sizeLabel}
+                </div>
+                <div className="md:col-span-2 font-mono text-xs text-on-surface-variant tabular-nums">
+                  {doc.uploadedAt}
+                </div>
+                <div className="md:col-span-2 flex md:justify-end">
+                  <DocumentStatusBadge status={doc.status} progress={doc.progress} />
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredDocs.map((doc) => (
+            <Link
+              key={doc.id}
+              href={`/documents/${doc.id}`}
+              className="bg-surface-container border border-outline-variant rounded-md p-4 flex flex-col justify-between gap-3 hover:bg-moss-tint hover:border-secondary transition-colors"
+            >
+              <div className="flex items-start gap-2.5">
+                <DocumentFileGlyph
+                  fileType={doc.fileType}
+                  status={doc.status}
+                  className="w-4 h-4 shrink-0 mt-0.5"
+                />
+                <div className="min-w-0">
+                  <h3 className="font-title text-sm font-semibold text-on-surface truncate">
+                    {doc.title}
+                  </h3>
+                  <p className="text-xs text-on-surface-variant mt-0.5">
+                    {doc.folderName} · {doc.pageCount} pages
+                  </p>
+                </div>
+              </div>
+              <div className="pt-2.5 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                  {doc.sizeLabel} · {doc.uploadedAt}
+                </span>
+                <DocumentStatusBadge status={doc.status} progress={doc.progress} />
+              </div>
+            </Link>
+          ))}
+        </section>
+      )}
+    </AppShell>
+  );
+}

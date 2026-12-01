@@ -1,0 +1,333 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flashcards — AI Tools — KnowSpace AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dc88d692a70c95ce===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'midnight-botanical': '#111D18',
+        'evergreen': '#24382D',
+        'forest-moss': '#526B53',
+        'antique-bronze': '#A58A60',
+        'aged-brass': '#D4C6A9',
+        'warm-parchment': '#EAE4D7',
+        'paper-white': '#F7F5EF',
+        'charcoal-ink': '#202B24',
+        'secondary-text': '#777D70',
+        'border-divider': '#D4D0C4',
+        'primary': '#24382D',
+        'on-primary': '#F7F5EF',
+        'primary-hover': '#374B3F',
+        'primary-container': '#D1E8D8',
+        'on-primary-container': '#0B1F16',
+        'secondary': '#526B53',
+        'on-secondary': '#FFFFFF',
+        'moss-tint': '#EDF2EC',
+        'moss-selected': '#DFE4DE',
+        'accent': '#A58A60',
+        'on-accent': '#272727',
+        'accent-tint': '#F6F0E3',
+        'surface': '#EAE4D7',
+        'surface-container': '#F7F5EF',
+        'surface-container-high': '#F6F0E3',
+        'surface-container-low': '#E8E2D5',
+        'on-surface': '#202B24',
+        'on-surface-variant': '#4A473D',
+        'outline': '#777D70',
+        'outline-variant': '#D4D0C4',
+        'sidebar': '#111D18',
+        'on-sidebar': '#EAE4D7',
+        'sidebar-muted': '#9AB1A2',
+        'sidebar-border': '#21352A',
+        'sidebar-active': '#526B53',
+        'on-sidebar-active': '#F7F5EF',
+        'success': '#55765D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DFF7E6',
+        'on-success-container': '#0B1F16',
+        'warning': '#B18448',
+        'on-warning': '#262626',
+        'warning-container': '#FFEED9',
+        'on-warning-container': '#281900',
+        'error': '#A65E50',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDE9',
+        'on-error-container': '#3A0A04',
+        'info': '#637D79',
+        'on-info': '#080808',
+        'info-container': '#EDF2EC',
+        'on-info-container': '#171D19',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Manrope:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex bg-surface">
+
+    <!-- Fixed Desktop Left Sidebar (Midnight Botanical) -->
+    <aside class="hidden lg:flex w-60 shrink-0 min-h-screen bg-sidebar text-on-sidebar border-r border-sidebar-border flex-col justify-between">
+      <div class="flex flex-col gap-6 p-4">
+        <a href="#dashboard" class="flex items-center gap-2.5 px-2 pt-1 rounded">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0">
+            <rect x="2" y="3" width="20" height="18" rx="3" stroke="#D4C6A9" stroke-width="1.6"></rect>
+            <path d="M8 7V17" stroke="#526B53" stroke-width="1.6" stroke-linecap="round"></path>
+            <path d="M11.5 9H17.5M11.5 12.5H16M11.5 16H14.5" stroke="#EAE4D7" stroke-width="1.5" stroke-linecap="round"></path>
+          </svg>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-sidebar">KnowSpace AI</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-1">
+          <a href="#dashboard" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">space_dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="#workspaces" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">folder_open</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Workspaces</span>
+          </a>
+          <a href="#documents" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">description</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Documents</span>
+          </a>
+          <a href="#ai-tools" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-sidebar-active text-on-sidebar-active font-label text-label-lg">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">AI Tools</span>
+          </a>
+          <a href="#notes" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">edit_note</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Notes</span>
+          </a>
+          <a href="#search" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">search</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Search</span>
+          </a>
+          <a href="#settings" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-4 border-t border-sidebar-border">
+        <button type="button" class="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-sidebar-border text-left">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-full bg-sidebar-active text-on-sidebar-active flex items-center justify-center font-label text-label-md shrink-0">AM</div>
+            <div class="min-w-0">
+              <p data-design-text-token="label-md" class="font-label text-label-md text-on-sidebar truncate">Alex Mercer</p>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted truncate">Research Pro</p>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-sidebar-muted text-headline-sm shrink-0" aria-hidden="true">unfold_more</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Application Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Shared Top Navigation Bar -->
+      <header class="h-14 bg-surface-container border-b border-outline-variant px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 min-w-0">
+          <a href="#ai-tools" data-design-text-token="body-sm" class="hidden sm:inline font-body text-body-sm text-on-surface-variant hover:text-on-surface shrink-0">AI Tools</a>
+          <span class="material-symbols-outlined text-on-surface-variant text-body-md hidden sm:inline-block shrink-0" aria-hidden="true">chevron_right</span>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface truncate">Flashcards</span>
+        </nav>
+
+        <div class="flex items-center gap-3 flex-1 justify-end max-w-2xl">
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-sm h-9 px-3.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover shrink-0">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">upload_file</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg hidden sm:inline">Upload documents</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg sm:hidden">Upload</span>
+          </button>
+          <button type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-9 h-9 rounded text-on-surface-variant hover:bg-moss-tint shrink-0">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">notifications</span>
+            <span class="w-2 h-2 rounded-full bg-accent absolute top-2 right-2" aria-hidden="true"></span>
+          </button>
+          <button type="button" aria-label="User profile menu" class="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-label-md shrink-0">AM</button>
+        </div>
+      </header>
+
+      <!-- Main Workspace Area -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto flex flex-col gap-6">
+        <section class="flex flex-col gap-1 pb-3 border-b border-outline-variant">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Flashcards</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Build active-recall decks from your documents and track mastery.</p>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Left 4 cols: Deck Generator -->
+          <section class="lg:col-span-4 bg-surface-container border border-outline-variant rounded-md p-5 flex flex-col gap-4">
+            <label class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Document selection</span>
+              <select class="h-9 px-3 rounded bg-surface border border-outline-variant text-body-sm text-on-surface focus:outline-none focus:border-secondary focus-visible:ring-2 focus-visible:ring-primary">
+                <option selected>Machine Learning Fundamentals.pdf</option>
+                <option>Market Research Report.pdf</option>
+                <option>Product Requirements.docx</option>
+              </select>
+            </label>
+
+            <label class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Deck title</span>
+              <input type="text" value="Transformer Attention &amp; Scaling" class="h-9 px-3 rounded bg-surface border border-outline-variant text-body-sm text-on-surface focus:outline-none focus:border-secondary focus-visible:ring-2 focus-visible:ring-primary">
+            </label>
+
+            <div class="flex flex-col gap-1.5">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Number of cards</span>
+              <div class="grid grid-cols-3 gap-1.5 bg-surface border border-outline-variant rounded p-1">
+                <button type="button" class="py-1.5 rounded-sm bg-surface-container border border-outline-variant text-on-surface font-label text-label-sm">12</button>
+                <button type="button" class="py-1.5 rounded-sm text-on-surface-variant font-label text-label-sm">20</button>
+                <button type="button" class="py-1.5 rounded-sm text-on-surface-variant font-label text-label-sm">30</button>
+              </div>
+            </div>
+
+            <button type="button" class="w-full h-10 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors duration-state-change">
+              Create flashcards
+            </button>
+          </section>
+
+          <!-- Right 8 cols: Focused Learning Stage -->
+          <section class="lg:col-span-8 flex flex-col gap-4">
+            <!-- Progress Header -->
+            <div class="bg-surface-container border border-outline-variant rounded-md p-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface truncate">Transformer Attention &amp; Scaling</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums shrink-0">Card 4 of 12</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-sm bg-success-container text-on-success-container font-mono text-mono-sm tabular-nums">7 known</span>
+                <span class="px-2 py-0.5 rounded-sm bg-warning-container text-on-warning-container font-mono text-mono-sm tabular-nums">2 revision</span>
+              </div>
+            </div>
+
+            <!-- Interactive Flashcard (Front + Back shown cleanly with Flip toggle) -->
+            <div class="bg-surface-container border border-outline-variant rounded-md p-6 sm:p-8 flex flex-col gap-6">
+              <div class="flex items-center justify-between">
+                <span id="card-side-label" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant uppercase">Front · Question</span>
+                <button type="button" onclick="flipCard()" class="inline-flex items-center gap-1.5 h-8 px-3 rounded bg-surface border border-outline-variant font-label text-label-md text-on-surface hover:bg-moss-tint">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">flip</span>
+                  <span>Flip card</span>
+                </button>
+              </div>
+
+              <div id="card-front" class="py-6 flex flex-col gap-2">
+                <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface text-balance">
+                  How does FlashAttention reduce GPU HBM memory reads during self-attention?
+                </h2>
+              </div>
+
+              <div id="card-back" class="pt-5 border-t border-outline-variant flex flex-col gap-2">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary uppercase">Answer · Back</span>
+                <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface text-pretty">
+                  It tiles the query, key, and value blocks into fast on-chip SRAM and computes softmax incrementally using online rescaling, avoiding materializing the full N×N attention matrix in HBM.
+                </p>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant pt-1">Source: Machine Learning Fundamentals.pdf · p. 14</span>
+              </div>
+
+              <!-- Study Controls -->
+              <div class="pt-4 border-t border-outline-variant flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <button type="button" class="inline-flex items-center gap-1 h-9 px-3 rounded bg-surface border border-outline-variant font-label text-label-md text-on-surface hover:bg-moss-tint">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">chevron_left</span>
+                    <span>Previous</span>
+                  </button>
+                  <button type="button" class="inline-flex items-center gap-1 h-9 px-3 rounded bg-surface border border-outline-variant font-label text-label-md text-on-surface hover:bg-moss-tint">
+                    <span>Next</span>
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">chevron_right</span>
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <button type="button" class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded bg-warning-container border border-warning text-on-warning-container font-label text-label-md hover:opacity-90">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">replay</span>
+                    <span>Need revision</span>
+                  </button>
+                  <button type="button" class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">check</span>
+                    <span>Mark as known</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    var showingBack = true;
+    function flipCard() {
+      showingBack = !showingBack;
+      var backEl = document.getElementById('card-back');
+      var labelEl = document.getElementById('card-side-label');
+      if (backEl) backEl.classList.toggle('hidden', !showingBack);
+      if (labelEl) labelEl.textContent = showingBack ? 'Front + Back' : 'Front · Question';
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,461 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Account Settings — KnowSpace AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dc88d692a70c95ce===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'midnight-botanical': '#111D18',
+        'evergreen': '#24382D',
+        'forest-moss': '#526B53',
+        'antique-bronze': '#A58A60',
+        'aged-brass': '#D4C6A9',
+        'warm-parchment': '#EAE4D7',
+        'paper-white': '#F7F5EF',
+        'charcoal-ink': '#202B24',
+        'secondary-text': '#777D70',
+        'border-divider': '#D4D0C4',
+        'primary': '#24382D',
+        'on-primary': '#F7F5EF',
+        'primary-hover': '#374B3F',
+        'primary-container': '#D1E8D8',
+        'on-primary-container': '#0B1F16',
+        'secondary': '#526B53',
+        'on-secondary': '#FFFFFF',
+        'moss-tint': '#EDF2EC',
+        'moss-selected': '#DFE4DE',
+        'accent': '#A58A60',
+        'on-accent': '#272727',
+        'accent-tint': '#F6F0E3',
+        'surface': '#EAE4D7',
+        'surface-container': '#F7F5EF',
+        'surface-container-high': '#F6F0E3',
+        'surface-container-low': '#E8E2D5',
+        'on-surface': '#202B24',
+        'on-surface-variant': '#4A473D',
+        'outline': '#777D70',
+        'outline-variant': '#D4D0C4',
+        'sidebar': '#111D18',
+        'on-sidebar': '#EAE4D7',
+        'sidebar-muted': '#9AB1A2',
+        'sidebar-border': '#21352A',
+        'sidebar-active': '#526B53',
+        'on-sidebar-active': '#F7F5EF',
+        'success': '#55765D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DFF7E6',
+        'on-success-container': '#0B1F16',
+        'warning': '#B18448',
+        'on-warning': '#262626',
+        'warning-container': '#FFEED9',
+        'on-warning-container': '#281900',
+        'error': '#A65E50',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDE9',
+        'on-error-container': '#3A0A04',
+        'info': '#637D79',
+        'on-info': '#080808',
+        'info-container': '#EDF2EC',
+        'on-info-container': '#171D19',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"DM Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-sm': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Manrope:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+
+  <div class="min-h-screen flex bg-surface">
+
+    <!-- Mobile Navigation Drawer Overlay -->
+    <div id="mobile-nav-overlay" class="fixed inset-0 z-40 hidden lg:hidden" aria-hidden="true">
+      <div class="fixed inset-0 bg-midnight-botanical opacity-50" onclick="toggleMobileNav()"></div>
+      <aside class="relative w-60 max-w-xs min-h-screen bg-sidebar text-on-sidebar border-r border-sidebar-border flex flex-col justify-between z-50">
+        <div class="flex flex-col gap-6 p-4">
+          <div class="flex items-center justify-between px-2 pt-1">
+            <div class="flex items-center gap-2.5">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0">
+                <rect x="2" y="3" width="20" height="18" rx="3" stroke="#D4C6A9" stroke-width="1.6"></rect>
+                <path d="M8 7V17" stroke="#526B53" stroke-width="1.6" stroke-linecap="round"></path>
+                <path d="M11.5 9H17.5M11.5 12.5H16M11.5 16H14.5" stroke="#EAE4D7" stroke-width="1.5" stroke-linecap="round"></path>
+              </svg>
+              <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-sidebar tracking-tight">KnowSpace AI</span>
+            </div>
+            <button type="button" onclick="toggleMobileNav()" aria-label="Close navigation" class="p-1 rounded text-sidebar-muted hover:text-on-sidebar">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <nav aria-label="Mobile navigation" class="flex flex-col gap-1">
+            <a href="#dashboard" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">space_dashboard</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+            </a>
+            <a href="#workspaces" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">folder_open</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Workspaces</span>
+            </a>
+            <a href="#documents" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">description</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Documents</span>
+            </a>
+            <a href="#ai-tools" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">auto_awesome</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">AI Tools</span>
+            </a>
+            <a href="#notes" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">edit_note</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Notes</span>
+            </a>
+            <a href="#search" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">search</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Search</span>
+            </a>
+            <a href="#settings" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-sidebar-active text-on-sidebar-active font-label text-label-lg">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">settings</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+            </a>
+          </nav>
+        </div>
+        <div class="p-4 border-t border-sidebar-border">
+          <div class="flex items-center gap-3 px-2 py-1.5">
+            <div class="w-8 h-8 rounded-full bg-sidebar-active text-on-sidebar-active flex items-center justify-center font-label text-label-md shrink-0">AM</div>
+            <div class="min-w-0">
+              <p data-design-text-token="label-md" class="font-label text-label-md text-on-sidebar truncate">Alex Mercer</p>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted truncate">alex@knowspace.ai</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Fixed Desktop Left Sidebar (Midnight Botanical) -->
+    <aside class="hidden lg:flex w-60 shrink-0 min-h-screen bg-sidebar text-on-sidebar border-r border-sidebar-border flex-col justify-between">
+      <div class="flex flex-col gap-6 p-4">
+        <a href="#dashboard" class="flex items-center gap-2.5 px-2 pt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aged-brass rounded">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0">
+            <rect x="2" y="3" width="20" height="18" rx="3" stroke="#D4C6A9" stroke-width="1.6"></rect>
+            <path d="M8 7V17" stroke="#526B53" stroke-width="1.6" stroke-linecap="round"></path>
+            <path d="M11.5 9H17.5M11.5 12.5H16M11.5 16H14.5" stroke="#EAE4D7" stroke-width="1.5" stroke-linecap="round"></path>
+          </svg>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-sidebar">KnowSpace AI</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-1">
+          <a href="#dashboard" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">space_dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="#workspaces" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">folder_open</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Workspaces</span>
+          </a>
+          <a href="#documents" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">description</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Documents</span>
+          </a>
+          <a href="#ai-tools" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">AI Tools</span>
+          </a>
+          <a href="#notes" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">edit_note</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Notes</span>
+          </a>
+          <a href="#search" class="flex items-center gap-3 px-3 py-2 rounded text-sidebar-muted hover:bg-sidebar-border hover:text-on-sidebar font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">search</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Search</span>
+          </a>
+          <a href="#settings" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-sidebar-active text-on-sidebar-active font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-4 border-t border-sidebar-border flex flex-col gap-3">
+        <div class="px-2 py-2 rounded bg-sidebar-border flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-aged-brass">Vector index</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-sidebar-muted tabular-nums">1.8 / 5 GB</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-sidebar overflow-hidden">
+            <div class="h-full w-1/3 bg-sidebar-active rounded-full"></div>
+          </div>
+        </div>
+
+        <button type="button" class="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded hover:bg-sidebar-border transition-colors duration-state-change text-left">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-full bg-sidebar-active text-on-sidebar-active flex items-center justify-center font-label text-label-md shrink-0">AM</div>
+            <div class="min-w-0">
+              <p data-design-text-token="label-md" class="font-label text-label-md text-on-sidebar truncate">Alex Mercer</p>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted truncate">Research Pro</p>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-sidebar-muted text-headline-sm shrink-0" aria-hidden="true">unfold_more</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Application Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Shared Top Navigation Bar -->
+      <header class="h-14 bg-surface-container border-b border-outline-variant px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" onclick="toggleMobileNav()" aria-label="Open navigation" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded text-on-surface-variant hover:bg-moss-tint">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">menu</span>
+          </button>
+          <nav aria-label="Breadcrumb" class="flex items-center gap-2 min-w-0">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant hidden sm:inline">Settings</span>
+            <span class="material-symbols-outlined text-headline-sm text-on-surface-variant hidden sm:inline" aria-hidden="true">chevron_right</span>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface truncate">Account Settings</span>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-3 flex-1 justify-end max-w-2xl">
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="hidden sm:flex flex-col flex-1 max-w-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md sr-only">Search knowledge library</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined text-on-surface-variant text-headline-sm absolute left-3 pointer-events-none">search</span>
+              <input type="search" placeholder="Search documents, notes, or citations..." class="w-full h-9 pl-9 pr-12 py-1.5 rounded bg-surface border border-outline-variant text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors duration-state-change">
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant absolute right-2 px-1.5 py-0.5 rounded-sm bg-surface-container border border-outline-variant">⌘K</span>
+            </div>
+          </label>
+
+          <button type="button" class="inline-flex items-center justify-center gap-gutter-sm h-9 px-3.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">upload_file</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg hidden sm:inline">Upload documents</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg sm:hidden">Upload</span>
+          </button>
+
+          <button type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-9 h-9 rounded text-on-surface-variant hover:bg-moss-tint hover:text-on-surface transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">notifications</span>
+            <span class="w-2 h-2 rounded-full bg-accent absolute top-2 right-2" aria-hidden="true"></span>
+          </button>
+
+          <button type="button" aria-label="User profile menu" class="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-label-md hover:bg-primary-hover transition-colors duration-state-change shrink-0">
+            AM
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl w-full mx-auto flex flex-col gap-6">
+
+        <!-- Settings Sub-Navigation -->
+        <nav aria-label="Settings sections" class="flex items-center gap-1 border-b border-outline-variant overflow-x-auto whitespace-nowrap">
+          <a href="#ai-settings" data-design-text-token="label-lg" class="px-3 py-2.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label text-label-lg shrink-0">AI Settings</a>
+          <a href="#account-settings" aria-current="page" data-design-text-token="label-lg" class="px-3 py-2.5 border-b-2 border-primary text-on-surface font-label text-label-lg shrink-0">Account Settings</a>
+          <a href="#usage-overview" data-design-text-token="label-lg" class="px-3 py-2.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label text-label-lg shrink-0">Usage Overview</a>
+        </nav>
+
+        <!-- Page Heading -->
+        <section class="flex flex-col gap-1">
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Account Settings</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Manage your profile details, appearance, notifications, and data controls.</p>
+        </section>
+
+        <!-- Profile Information -->
+        <section class="bg-surface-container border border-outline-variant rounded-md divide-y divide-outline-variant">
+          <div class="p-5 flex flex-col gap-1">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Profile information</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Your name and email identify you across shared research workspaces.</p>
+          </div>
+
+          <div class="p-5 flex flex-col gap-5">
+            <div class="flex items-center gap-4">
+              <div class="w-14 h-14 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline text-headline-md shrink-0">AM</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="h-8 px-3 rounded border border-outline-variant bg-surface text-on-surface font-label text-label-md hover:bg-moss-tint">Upload photo</button>
+                <button type="button" class="h-8 px-3 rounded text-on-surface-variant font-label text-label-md hover:text-on-surface">Remove</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Full name</span>
+                <input type="text" value="Alex Mercer" class="h-9 px-3 rounded bg-surface border border-outline-variant text-body-sm text-on-surface focus:outline-none focus:border-secondary focus-visible:ring-2 focus-visible:ring-primary">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Email address</span>
+                <input type="email" value="alex@knowspace.ai" class="h-9 px-3 rounded bg-surface border border-outline-variant text-body-sm text-on-surface focus:outline-none focus:border-secondary focus-visible:ring-2 focus-visible:ring-primary">
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Appearance & Notifications -->
+        <section class="bg-surface-container border border-outline-variant rounded-md divide-y divide-outline-variant">
+          <div class="p-5 flex flex-col gap-1">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Appearance &amp; notifications</h2>
+          </div>
+
+          <div class="p-5 flex flex-col divide-y divide-outline-variant">
+            <div class="pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex flex-col gap-0.5">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Workspace theme</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Dark Botanical navigation with Warm Parchment reading surface.</span>
+              </div>
+              <select aria-label="Workspace theme" class="h-9 px-3 rounded bg-surface border border-outline-variant text-body-sm text-on-surface focus:outline-none focus:border-secondary focus-visible:ring-2 focus-visible:ring-primary">
+                <option selected>Botanical &amp; Parchment</option>
+                <option>High-contrast Parchment</option>
+              </select>
+            </div>
+
+            <div class="py-4 flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-0.5">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Document indexing alerts</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Notify when large PDF uploads finish OCR and vector indexing.</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" onclick="toggleSwitch(this)" class="w-10 h-6 rounded-full bg-primary p-0.5 flex items-center justify-end transition-colors duration-state-change shrink-0">
+                <span class="w-5 h-5 rounded-full bg-on-primary"></span>
+              </button>
+            </div>
+
+            <div class="pt-4 flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-0.5">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Study &amp; flashcard reminders</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Weekly digest of decks marked for revision.</span>
+              </div>
+              <button type="button" role="switch" aria-checked="false" onclick="toggleSwitch(this)" class="w-10 h-6 rounded-full bg-outline-variant p-0.5 flex items-center justify-start transition-colors duration-state-change shrink-0">
+                <span class="w-5 h-5 rounded-full bg-surface-container"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Data & Privacy -->
+        <section class="bg-surface-container border border-outline-variant rounded-md divide-y divide-outline-variant">
+          <div class="p-5 flex flex-col gap-1">
+            <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Data &amp; privacy</h2>
+          </div>
+          <div class="p-5 flex flex-col gap-4">
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-0.5">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Keep documents private</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Uploaded files and notes are never used to train external foundation models.</span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" onclick="toggleSwitch(this)" class="w-10 h-6 rounded-full bg-primary p-0.5 flex items-center justify-end transition-colors duration-state-change shrink-0">
+                <span class="w-5 h-5 rounded-full bg-on-primary"></span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Save Action Bar -->
+        <div class="flex items-center justify-end gap-3">
+          <button type="button" class="h-9 px-5 rounded bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors duration-state-change">Save changes</button>
+        </div>
+
+        <!-- Account Deletion (Isolated Destructive Section + Inline Confirmation Dialog) -->
+        <section class="bg-surface-container border border-error rounded-md p-5 flex flex-col gap-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex flex-col gap-1">
+              <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-error-container">Delete account</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Permanently remove your workspaces, uploaded documents, notes, and chat history.</p>
+            </div>
+            <button type="button" onclick="document.getElementById(&#39;delete-confirm-box&#39;).classList.toggle(&#39;hidden&#39;)" class="h-9 px-4 rounded bg-error text-on-error font-label text-label-md shrink-0">
+              Delete account
+            </button>
+          </div>
+
+          <!-- Confirmation Dialog Box -->
+          <div id="delete-confirm-box" role="alertdialog" aria-labelledby="delete-dialog-title" class="p-4 rounded bg-error-container border border-error flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-col gap-0.5">
+              <span id="delete-dialog-title" data-design-text-token="label-lg" class="font-label text-label-lg text-on-error-container">Confirm permanent account deletion</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-error-container">This action cannot be undone. All 64 indexed documents will be erased.</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="document.getElementById(&#39;delete-confirm-box&#39;).classList.add(&#39;hidden&#39;)" class="h-8 px-3 rounded border border-outline-variant bg-surface-container text-on-surface font-label text-label-md">Cancel</button>
+              <button type="button" class="h-8 px-3 rounded bg-error text-on-error font-label text-label-md">Confirm deletion</button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function toggleMobileNav() {
+      const overlay = document.getElementById('mobile-nav-overlay');
+      overlay.classList.toggle('hidden');
+    }
+    function toggleSwitch(btn) {
+      const checked = btn.getAttribute('aria-checked') === 'true';
+      btn.setAttribute('aria-checked', String(!checked));
+      if (!checked) {
+        btn.classList.remove('bg-outline-variant', 'justify-start');
+        btn.classList.add('bg-primary', 'justify-end');
+        btn.firstElementChild.className = 'w-5 h-5 rounded-full bg-on-primary';
+      } else {
+        btn.classList.remove('bg-primary', 'justify-end');
+        btn.classList.add('bg-outline-variant', 'justify-start');
+        btn.firstElementChild.className = 'w-5 h-5 rounded-full bg-surface-container';
+      }
+    }
+  </script>
+
+
+</body></html>

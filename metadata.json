@@ -1,0 +1,6 @@
+{
+  "name": "KnowSpace AI",
+  "description": "AI-powered document knowledge workspace for citation-grounded Q&A, summarization, comparison, quizzes, flashcards, and research notes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
