@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
+import { FEATURES } from '@/lib/features';
 
 export default function AIToolsHubPage() {
   const { toolOutputs } = useKnowSpace();
@@ -64,6 +65,7 @@ export default function AIToolsHubPage() {
           </div>
 
           {/* Document Comparison (5 cols) */}
+          {FEATURES.compare && (
           <div className="lg:col-span-5 bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col justify-between gap-5">
             <div className="flex items-start gap-3.5">
               <div className="w-10 h-10 rounded bg-accent-tint border border-aged-brass text-on-accent flex items-center justify-center shrink-0">
@@ -91,6 +93,7 @@ export default function AIToolsHubPage() {
               </Link>
             </div>
           </div>
+          )}
         </div>
       </section>
 
@@ -125,6 +128,7 @@ export default function AIToolsHubPage() {
           </div>
 
           {/* Flashcards */}
+          {FEATURES.flashcards && (
           <div className="bg-surface-container border border-outline-variant rounded-md p-5 flex items-center justify-between gap-4">
             <div className="flex items-start gap-3 min-w-0">
               <div className="w-9 h-9 rounded bg-moss-tint border border-outline-variant text-primary flex items-center justify-center shrink-0">
@@ -147,6 +151,7 @@ export default function AIToolsHubPage() {
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
+          )}
         </div>
       </section>
 

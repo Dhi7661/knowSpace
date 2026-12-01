@@ -4,9 +4,10 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BarChart3, Cpu, UserCog } from 'lucide-react';
+import { FEATURES } from '@/lib/features';
 
 const SETTINGS_TABS = [
-  { href: '/settings/ai', label: 'AI Settings', icon: Cpu },
+  ...(FEATURES.aiSettings ? [{ href: '/settings/ai', label: 'AI Settings', icon: Cpu }] : []),
   { href: '/settings/account', label: 'Account Settings', icon: UserCog },
   { href: '/settings/usage', label: 'Usage Overview', icon: BarChart3 },
 ];

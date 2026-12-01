@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { FEATURES } from '@/lib/features';
 import { useKnowSpace } from './KnowSpaceProvider';
 import { UploadModal } from './UploadModal';
 import { CreateWorkspaceModal } from './CreateWorkspaceModal';
@@ -66,26 +67,34 @@ const NAV_ITEMS = [
     icon: Sparkles,
     match: (p: string) => p.startsWith('/ai-tools'),
   },
-  {
-    href: '/notes',
-    label: 'Notes',
-    icon: NotebookPen,
-    match: (p: string) => p.startsWith('/notes'),
-  },
+  ...(FEATURES.notes
+    ? [
+        {
+          href: '/notes',
+          label: 'Notes',
+          icon: NotebookPen,
+          match: (p: string) => p.startsWith('/notes'),
+        },
+      ]
+    : []),
   {
     href: '/history',
     label: 'History',
     icon: History,
     match: (p: string) => p.startsWith('/history'),
   },
+  ...(FEATURES.search
+    ? [
+        {
+          href: '/search',
+          label: 'Search',
+          icon: Search,
+          match: (p: string) => p.startsWith('/search'),
+        },
+      ]
+    : []),
   {
-    href: '/search',
-    label: 'Search',
-    icon: Search,
-    match: (p: string) => p.startsWith('/search'),
-  },
-  {
-    href: '/settings/ai',
+    href: FEATURES.aiSettings ? '/settings/ai' : '/settings/account',
     label: 'Settings',
     icon: Settings,
     match: (p: string) => p.startsWith('/settings'),
@@ -358,19 +367,21 @@ export function AppShell({
 
           <div className="flex items-center gap-2.5 flex-1 justify-end max-w-2xl relative">
             {/* Global Search Trigger */}
-            <button
-              type="button"
-              onClick={openCommandSearch}
-              className="hidden sm:flex items-center justify-between gap-3 flex-1 max-w-sm h-9 px-3 rounded bg-surface border border-outline-variant text-[13px] text-on-surface-variant hover:bg-surface-container focus:outline-none focus:border-secondary transition-colors"
-            >
-              <span className="flex items-center gap-2 truncate">
-                <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="truncate">Search documents, notes, or citations...</span>
-              </span>
-              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-surface-container border border-outline-variant shrink-0">
-                ⌘K
-              </span>
-            </button>
+            {FEATURES.search && (
+              <button
+                type="button"
+                onClick={openCommandSearch}
+                className="hidden sm:flex items-center justify-between gap-3 flex-1 max-w-sm h-9 px-3 rounded bg-surface border border-outline-variant text-[13px] text-on-surface-variant hover:bg-surface-container focus:outline-none focus:border-secondary transition-colors"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Search documents, notes, or citations...</span>
+                </span>
+                <span className="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-surface-container border border-outline-variant shrink-0">
+                  ⌘K
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -456,13 +467,15 @@ export function AppShell({
                     </p>
                   </div>
                   <div className="p-1.5 flex flex-col">
-                    <Link
-                      href="/settings/ai"
-                      onClick={() => setProfileOpen(false)}
-                      className="px-2.5 py-1.5 rounded text-xs text-on-surface hover:bg-moss-tint"
-                    >
-                      AI Settings
-                    </Link>
+                    {FEATURES.aiSettings && (
+                      <Link
+                        href="/settings/ai"
+                        onClick={() => setProfileOpen(false)}
+                        className="px-2.5 py-1.5 rounded text-xs text-on-surface hover:bg-moss-tint"
+                      >
+                        AI Settings
+                      </Link>
+                    )}
                     <Link
                       href="/settings/account"
                       onClick={() => setProfileOpen(false)}
@@ -497,7 +510,7 @@ export function AppShell({
       {/* Modals */}
       <UploadModal />
       <CreateWorkspaceModal />
-      <CommandSearchModal />
+      {FEATURES.search && <CommandSearchModal />}
 
       {/* Toast Notification */}
       <AnimatePresence>
