@@ -17,7 +17,9 @@ export default function FlashcardsPage() {
     recordToolRun,
   } = useKnowSpace();
 
-  const indexedDocs = documents.filter((d) => d.status === 'Indexed');
+  const indexedDocs = documents.filter(
+    (d) => d.status === 'READY' || d.status === 'Indexed'
+  );
 
   const [selectedDeckId, setSelectedDeckId] = useState(
     flashcardDecks[0]?.id || 'deck-attention'

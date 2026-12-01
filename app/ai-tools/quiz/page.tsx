@@ -23,7 +23,9 @@ function QuizGeneratorInner() {
     recordToolRun,
   } = useKnowSpace();
 
-  const indexedDocs = documents.filter((d) => d.status === 'Indexed');
+  const indexedDocs = documents.filter(
+    (d) => d.status === 'READY' || d.status === 'Indexed'
+  );
 
   const [documentId, setDocumentId] = useState(
     preselectedDocId || quizSession.documentId || indexedDocs[0]?.id || 'doc-ml-fundamentals'

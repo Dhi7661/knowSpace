@@ -1,0 +1,57 @@
+import { apiFetch } from './client';
+
+export type ApiDocumentStatus =
+  | 'QUEUED'
+  | 'EXTRACTING'
+  | 'EMBEDDING'
+  | 'READY'
+  | 'FAILED';
+
+export interface ApiDocument {
+  id: string;
+  workspaceId: string;
+  workspaceName?: string;
+  originalFileName: string;
+  mimeType: string;
+  fileSize: number;
+  sha256: string;
+  pageCount: number | null;
+  status: ApiDocumentStatus;
+  processingError: string | null;
+  summary: string | null;
+  summaryUpdatedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function listAllDocuments() {
+  return apiFetch<{ documents: ApiDocument[] }>('/api/documents');
+}
+
+export async function listWorkspaceDocuments(workspaceId: string) {
+  return apiFetch<{ documents: ApiDocument[] }>(
+    `/api/workspaces/${encodeURIComponent(workspaceId)}/documents`
+  );
+}
+
+export async function getDocument(id: string) {
+  return apiFetch<{ document: ApiDocument }>(`/api/documents/${encodeURIComponent(id)}`);
+}
+
+export async function uploadDocument(workspaceId: string, file: File) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiFetch<{ document: ApiDocument }>(
+    `/api/workspaces/${encodeURIComponent(workspaceId)}/documents`,
+    {
+      method: 'POST',
+      body: formData,
+    }
+  );
+}
+
+export async function deleteDocument(id: string) {
+  return apiFetch<void>(`/api/documents/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}

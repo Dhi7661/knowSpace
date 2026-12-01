@@ -23,7 +23,9 @@ function SummarizerInner() {
     showToast,
   } = useKnowSpace();
 
-  const indexedDocs = documents.filter((d) => d.status === 'Indexed');
+  const indexedDocs = documents.filter(
+    (d) => d.status === 'READY' || d.status === 'Indexed'
+  );
 
   const [selectedDocIds, setSelectedDocIds] = useState<string[]>(
     preselectedDocId ? [preselectedDocId] : ['doc-market-research']

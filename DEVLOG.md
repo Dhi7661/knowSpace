@@ -34,9 +34,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M3: Upload and document library
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Upload validation (`server/src/modules/documents/validator.ts`) checking extension, MIME type, magic bytes (`%PDF-`, `PK`, plain text), size limit, and SHA-256 hash; `StorageAdapter` (`LocalStorageAdapter` + `S3StorageAdapter` for Backblaze B2 per D012); `requireDocumentOwner` middleware (`404` for non-owners); document API routes (`POST /api/workspaces/:id/documents`, `GET /api/workspaces/:id/documents`, `GET /api/documents`, `GET /api/documents/:id`, `GET /api/documents/:id/file`, `DELETE /api/documents/:id`) plus file cleanup on workspace/account delete; unit + Supertest integration tests; wired `UploadModal`, `DocumentLibraryPage`, and `KnowSpaceProvider` (with 3s polling for `QUEUED`/`EXTRACTING`/`EMBEDDING`) and removed `INITIAL_DOCUMENTS` and `localStorage` document persistence. Added `server/` deps `multer` (multipart upload handling) and `@aws-sdk/client-s3` (S3-compatible Backblaze B2 object storage).
+- **Broke:** Root `apiFetch` initially sent `Content-Type: application/json` for `FormData` bodies, which would break multipart boundary headers.
+- **Learned:** Skipping `Content-Type` when `body instanceof FormData` lets the browser generate the exact multipart boundary automatically.
 
 ## M4: Ingestion pipeline
 

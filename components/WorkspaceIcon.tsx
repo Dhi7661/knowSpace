@@ -50,10 +50,15 @@ export function DocumentFileGlyph({
   status?: DocumentStatus;
   className?: string;
 }) {
-  if (status === 'Failed') {
+  if (status === 'Failed' || status === 'FAILED') {
     return <AlertCircle className={`${className} text-error`} aria-hidden="true" />;
   }
-  if (status === 'Processing') {
+  if (
+    status === 'Processing' ||
+    status === 'QUEUED' ||
+    status === 'EXTRACTING' ||
+    status === 'EMBEDDING'
+  ) {
     return <Clock className={`${className} text-warning`} aria-hidden="true" />;
   }
   switch (fileType) {
@@ -97,39 +102,49 @@ export function ActivityGlyph({
 export function DocumentStatusBadge({
   status,
   progress,
+  errorMessage,
 }: {
   status: DocumentStatus;
   progress?: number;
+  errorMessage?: string;
 }) {
-  if (status === 'Indexed') {
+  if (status === 'READY' || status === 'Indexed') {
     return (
       <span
         role="status"
         className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-success-container text-on-success-container text-xs font-medium whitespace-nowrap"
       >
         <CheckCircle2 className="w-3 h-3 text-success shrink-0" aria-hidden="true" />
-        <span>Indexed</span>
+        <span>{status === 'READY' ? 'READY' : 'Indexed'}</span>
       </span>
     );
   }
-  if (status === 'Processing') {
+  if (
+    status === 'QUEUED' ||
+    status === 'EXTRACTING' ||
+    status === 'EMBEDDING' ||
+    status === 'Processing'
+  ) {
+    const label =
+      status === 'Processing' ? `Processing ${progress ?? 64}%` : status;
     return (
       <span
         role="status"
         className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-warning-container text-on-warning-container text-xs font-medium whitespace-nowrap tabular-nums"
       >
         <Clock className="w-3 h-3 text-warning shrink-0" aria-hidden="true" />
-        <span>Processing {progress ?? 64}%</span>
+        <span>{label}</span>
       </span>
     );
   }
   return (
     <span
       role="status"
+      title={errorMessage || 'Processing failed'}
       className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm bg-error-container text-on-error-container text-xs font-medium whitespace-nowrap"
     >
       <AlertCircle className="w-3 h-3 text-error shrink-0" aria-hidden="true" />
-      <span>Failed upload</span>
+      <span>{status === 'FAILED' ? 'FAILED' : 'Failed upload'}</span>
     </span>
   );
 }

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { CheckCircle2, FileText, Upload, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useKnowSpace } from './KnowSpaceProvider';
-import { DocumentFileType, DocumentItem, DocumentPage } from '@/lib/types';
+import { DocumentFileType, DocumentPage } from '@/lib/types';
 
 export function parseRawTextIntoPages(title: string, rawText: string): DocumentPage[] {
   const cleaned = rawText.replace(/\r\n/g, '\n').trim();
@@ -76,7 +76,7 @@ export function UploadModal() {
     uploadDefaultWorkspaceId,
     closeUploadModal,
     workspaces,
-    addDocument,
+    uploadDocument,
   } = useKnowSpace();
 
   const [mode, setMode] = useState<'file' | 'paste'>('file');
@@ -87,9 +87,10 @@ export function UploadModal() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const workspaceId =
-    workspaceOverride ?? uploadDefaultWorkspaceId ?? workspaces[0]?.id ?? 'ws-product';
+    workspaceOverride ?? uploadDefaultWorkspaceId ?? workspaces[0]?.id ?? '';
   const currentWorkspace = workspaces.find((w) => w.id === workspaceId) || workspaces[0];
   const folderName = folderOverride ?? currentWorkspace?.folders[0]?.name ?? 'General';
 
@@ -100,6 +101,7 @@ export function UploadModal() {
     setPasteTitle('');
     setPasteContent('');
     setIsProcessing(false);
+    setUploadError(null);
     closeUploadModal();
   };
 
@@ -113,83 +115,50 @@ export function UploadModal() {
 
   const handleFilesAdded = (files: FileList | null) => {
     if (!files) return;
+    setUploadError(null);
     setSelectedFiles((prev) => [...prev, ...Array.from(files)]);
   };
 
   const handleUploadFiles = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isProcessing) return;
+    if (!workspaceId) {
+      setUploadError('Create a workspace before uploading documents.');
+      return;
+    }
+
+    setUploadError(null);
 
     if (mode === 'paste') {
       if (!pasteTitle.trim() || !pasteContent.trim()) return;
       setIsProcessing(true);
-      const title = pasteTitle.trim().includes('.')
-        ? pasteTitle.trim()
-        : `${pasteTitle.trim()}.md`;
-      const pages = parseRawTextIntoPages(title, pasteContent);
-      const bytes = new Blob([pasteContent]).size;
-      const doc: DocumentItem = {
-        id: `doc-${Date.now()}`,
-        title,
-        fileType: inferFileType(title),
-        workspaceId,
-        folderName,
-        sizeLabel: formatBytes(bytes),
-        sizeBytes: bytes,
-        uploadedAt: 'Just now',
-        sortTimestamp: Date.now(),
-        status: 'Indexed',
-        pageCount: pages.length,
-        headerSubtitle: `${title} · Uploaded Note`,
-        pages,
-      };
-      addDocument(doc);
-      handleClose();
+      try {
+        const title = pasteTitle.trim().toLowerCase().endsWith('.md') ||
+          pasteTitle.trim().toLowerCase().endsWith('.txt')
+          ? pasteTitle.trim()
+          : `${pasteTitle.trim()}.md`;
+        const file = new File([pasteContent], title, { type: 'text/markdown' });
+        await uploadDocument(workspaceId, file);
+        handleClose();
+      } catch (err) {
+        setUploadError(err instanceof Error ? err.message : 'Failed to upload document.');
+        setIsProcessing(false);
+      }
       return;
     }
 
     if (selectedFiles.length === 0) return;
     setIsProcessing(true);
 
-    for (const file of selectedFiles) {
-      let text = '';
-      const lower = file.name.toLowerCase();
-      if (
-        lower.endsWith('.txt') ||
-        lower.endsWith('.md') ||
-        lower.endsWith('.csv') ||
-        lower.endsWith('.json')
-      ) {
-        text = await file.text();
-      } else {
-        const raw = await file.text();
-        const printableMatches = raw.match(/[A-Za-z0-9 ,.;:!?'"()\-/%]{25,}/g);
-        text =
-          printableMatches && printableMatches.length > 0
-            ? printableMatches.slice(0, 24).join('\n\n')
-            : `${file.name} uploaded to ${currentWorkspace?.name || 'Workspace'} (${formatBytes(file.size)}).\n\nDocument indexed and ready for citation-grounded Q&A, summarization, and study tools.`;
+    try {
+      for (const file of selectedFiles) {
+        await uploadDocument(workspaceId, file);
       }
-
-      const pages = parseRawTextIntoPages(file.name, text);
-      const doc: DocumentItem = {
-        id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title: file.name,
-        fileType: inferFileType(file.name),
-        workspaceId,
-        folderName,
-        sizeLabel: formatBytes(file.size),
-        sizeBytes: file.size,
-        uploadedAt: 'Just now',
-        sortTimestamp: Date.now(),
-        status: 'Indexed',
-        pageCount: pages.length,
-        headerSubtitle: `${file.name} · ${currentWorkspace?.name || 'KnowSpace'}`,
-        pages,
-      };
-      addDocument(doc);
+      handleClose();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Failed to upload document.');
+      setIsProcessing(false);
     }
-
-    handleClose();
   };
 
   return (
@@ -327,7 +296,7 @@ export function UploadModal() {
                     <input
                       type="file"
                       multiple
-                      accept=".pdf,.docx,.doc,.md,.txt,.csv,.json"
+                      accept=".pdf,.docx,.md,.txt"
                       onChange={(e) => handleFilesAdded(e.target.files)}
                       className="sr-only"
                     />
@@ -397,6 +366,12 @@ export function UploadModal() {
                 </div>
               )}
 
+              {uploadError && (
+                <div className="p-3 rounded bg-error-container text-xs text-on-error-container">
+                  {uploadError}
+                </div>
+              )}
+
               <div className="pt-2 border-t border-outline-variant flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -409,12 +384,13 @@ export function UploadModal() {
                   type="submit"
                   disabled={
                     isProcessing ||
+                    !workspaceId ||
                     (mode === 'file' ? selectedFiles.length === 0 : !pasteTitle.trim() || !pasteContent.trim())
                   }
                   className="h-9 px-4 rounded bg-primary text-on-primary text-sm font-medium hover:bg-primary-hover disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{isProcessing ? 'Indexing...' : 'Index into workspace'}</span>
+                  <span>{isProcessing ? 'Uploading...' : 'Upload to workspace'}</span>
                 </button>
               </div>
             </form>

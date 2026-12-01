@@ -482,7 +482,11 @@ export default function WorkspaceDetailsPage({
                   {doc.uploadedAt}
                 </div>
                 <div className="md:col-span-2 flex md:justify-end">
-                  <DocumentStatusBadge status={doc.status} progress={doc.progress} />
+                  <DocumentStatusBadge
+                    status={doc.status}
+                    progress={doc.progress}
+                    errorMessage={doc.errorMessage}
+                  />
                 </div>
               </Link>
             ))}
@@ -515,7 +519,11 @@ export default function WorkspaceDetailsPage({
                 <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
                   {doc.sizeLabel} · {doc.uploadedAt}
                 </span>
-                <DocumentStatusBadge status={doc.status} progress={doc.progress} />
+                <DocumentStatusBadge
+                  status={doc.status}
+                  progress={doc.progress}
+                  errorMessage={doc.errorMessage}
+                />
               </div>
             </Link>
           ))}

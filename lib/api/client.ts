@@ -17,7 +17,11 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
   const method = (init?.method ?? 'GET').toUpperCase();
   const headers = new Headers(init?.headers);
-  if (!headers.has('Content-Type') && init?.body !== undefined) {
+  if (
+    !headers.has('Content-Type') &&
+    init?.body !== undefined &&
+    !(typeof FormData !== 'undefined' && init.body instanceof FormData)
+  ) {
     headers.set('Content-Type', 'application/json');
   }
   if (STATE_CHANGING_METHODS.has(method) && !headers.has('X-Requested-With')) {

@@ -6,6 +6,11 @@ const optionalScore = z.preprocess(
   z.coerce.number().min(0).max(1).optional()
 );
 
+const optionalNonEmptyString = z.preprocess(
+  (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+  z.string().trim().min(1).optional()
+);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -28,6 +33,10 @@ const envSchema = z.object({
     .number()
     .int()
     .positive('CHAT_RATE_LIMIT_PER_MIN must be a positive integer'),
+  S3_ENDPOINT: optionalNonEmptyString,
+  S3_BUCKET: optionalNonEmptyString,
+  S3_ACCESS_KEY_ID: optionalNonEmptyString,
+  S3_SECRET_ACCESS_KEY: optionalNonEmptyString,
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -46,4 +55,3 @@ export function loadEnv(raw: NodeJS.ProcessEnv = process.env): Env {
   }
   return parsed.data;
 }
-

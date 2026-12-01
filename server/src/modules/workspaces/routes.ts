@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { StorageAdapter } from '../../lib/storage';
 import { createAuthMiddleware } from '../../middleware/auth';
 import { requireWorkspaceOwner } from '../../middleware/ownership';
 import { validateBody, validateParams } from '../../middleware/validate';
@@ -15,7 +16,7 @@ import {
   updateWorkspace,
 } from './service';
 
-export function createWorkspacesRouter(jwtSecret: string) {
+export function createWorkspacesRouter(jwtSecret: string, storage?: StorageAdapter) {
   const router = Router();
   const requireAuth = createAuthMiddleware(jwtSecret);
 
@@ -74,7 +75,7 @@ export function createWorkspacesRouter(jwtSecret: string) {
     requireWorkspaceOwner,
     async (req, res, next) => {
       try {
-        await deleteWorkspace(req.user!.id, req.workspace!.id);
+        await deleteWorkspace(req.user!.id, req.workspace!.id, storage);
         res.status(204).send();
       } catch (err) {
         next(err);

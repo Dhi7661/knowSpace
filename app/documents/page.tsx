@@ -13,17 +13,18 @@ import {
 import { AppShell } from '@/components/AppShell';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
 import { DocumentFileGlyph, DocumentStatusBadge } from '@/components/WorkspaceIcon';
-import { formatBytes, inferFileType, parseRawTextIntoPages } from '@/components/UploadModal';
-import { DocumentItem } from '@/lib/types';
 
 export default function DocumentLibraryPage() {
   const {
     documents,
+    documentsLoading,
+    documentsError,
+    refreshDocuments,
     workspaces,
-    addDocument,
+    uploadDocument,
     retryFailedDocument,
-    completeProcessingDocument,
     deleteDocument,
+    showToast,
   } = useKnowSpace();
 
   const [query, setQuery] = useState('');
@@ -34,8 +35,12 @@ export default function DocumentLibraryPage() {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   // Side Upload Panel State
-  const [uploadWsId, setUploadWsId] = useState(workspaces[0]?.id || 'ws-product');
+  const [uploadWsOverride, setUploadWsOverride] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [sideError, setSideError] = useState<string | null>(null);
+
+  const uploadWsId = uploadWsOverride ?? workspaces[0]?.id ?? '';
 
   const filteredDocs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -56,49 +61,35 @@ export default function DocumentLibraryPage() {
   const queueDocs = useMemo(
     () =>
       documents.filter(
-        (d) => d.status === 'Processing' || d.status === 'Failed'
+        (d) =>
+          d.status === 'QUEUED' ||
+          d.status === 'EXTRACTING' ||
+          d.status === 'EMBEDDING' ||
+          d.status === 'FAILED' ||
+          d.status === 'Processing' ||
+          d.status === 'Failed'
       ),
     [documents]
   );
 
   const handleSideFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const ws = workspaces.find((w) => w.id === uploadWsId) || workspaces[0];
-    for (const file of Array.from(files)) {
-      const lower = file.name.toLowerCase();
-      let text = '';
-      if (
-        lower.endsWith('.txt') ||
-        lower.endsWith('.md') ||
-        lower.endsWith('.csv') ||
-        lower.endsWith('.json')
-      ) {
-        text = await file.text();
-      } else {
-        const raw = await file.text();
-        const printable = raw.match(/[A-Za-z0-9 ,.;:!?'"()\-/%]{25,}/g);
-        text =
-          printable && printable.length > 0
-            ? printable.slice(0, 20).join('\n\n')
-            : `${file.name} uploaded to ${ws?.name || 'Workspace'} (${formatBytes(file.size)}).`;
+    if (!files || files.length === 0 || isUploading) return;
+    if (!uploadWsId) {
+      setSideError('Create a workspace before uploading documents.');
+      return;
+    }
+    setSideError(null);
+    setIsUploading(true);
+    try {
+      for (const file of Array.from(files)) {
+        await uploadDocument(uploadWsId, file);
       }
-      const pages = parseRawTextIntoPages(file.name, text);
-      const doc: DocumentItem = {
-        id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        title: file.name,
-        fileType: inferFileType(file.name),
-        workspaceId: ws?.id || 'ws-product',
-        folderName: ws?.folders[0]?.name || 'General',
-        sizeLabel: formatBytes(file.size),
-        sizeBytes: file.size,
-        uploadedAt: 'Just now',
-        sortTimestamp: Date.now(),
-        status: 'Indexed',
-        pageCount: pages.length,
-        headerSubtitle: `${file.name} · ${ws?.name || 'Workspace'}`,
-        pages,
-      };
-      addDocument(doc);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Upload failed.';
+      setSideError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -165,9 +156,11 @@ export default function DocumentLibraryPage() {
             className="h-9 px-3 rounded bg-surface border border-outline-variant text-xs text-on-surface"
           >
             <option value="ALL">All statuses</option>
-            <option value="Indexed">Indexed</option>
-            <option value="Processing">Processing</option>
-            <option value="Failed">Failed</option>
+            <option value="QUEUED">QUEUED</option>
+            <option value="EXTRACTING">EXTRACTING</option>
+            <option value="EMBEDDING">EMBEDDING</option>
+            <option value="READY">READY</option>
+            <option value="FAILED">FAILED</option>
           </select>
 
           <select
@@ -204,9 +197,26 @@ export default function DocumentLibraryPage() {
             </span>
           </div>
 
-          {filteredDocs.length === 0 ? (
+          {documentsLoading && documents.length === 0 ? (
             <div className="p-8 text-center text-sm text-on-surface-variant">
-              No documents match your active filters.
+              Loading documents...
+            </div>
+          ) : documentsError ? (
+            <div className="p-6 flex items-center justify-between gap-3 bg-error-container">
+              <span className="text-xs text-on-error-container">{documentsError}</span>
+              <button
+                type="button"
+                onClick={() => void refreshDocuments()}
+                className="h-8 px-3 rounded bg-surface border border-outline-variant text-xs font-medium text-on-surface hover:bg-moss-tint"
+              >
+                Retry
+              </button>
+            </div>
+          ) : filteredDocs.length === 0 ? (
+            <div className="p-8 text-center text-sm text-on-surface-variant">
+              {documents.length === 0
+                ? 'No documents uploaded yet. Upload a PDF, DOCX, Markdown, or TXT file to get started.'
+                : 'No documents match your active filters.'}
             </div>
           ) : (
             <div className="divide-y divide-outline-variant">
@@ -251,7 +261,11 @@ export default function DocumentLibraryPage() {
                     </div>
 
                     <div className="md:col-span-2">
-                      <DocumentStatusBadge status={doc.status} progress={doc.progress} />
+                      <DocumentStatusBadge
+                        status={doc.status}
+                        progress={doc.progress}
+                        errorMessage={doc.errorMessage}
+                      />
                     </div>
 
                     <div className="md:col-span-2 flex items-center md:justify-end gap-1 relative">
@@ -297,9 +311,16 @@ export default function DocumentLibraryPage() {
                           </Link>
                           <button
                             type="button"
-                            onClick={() => {
-                              deleteDocument(doc.id);
+                            onClick={async () => {
                               setOpenMenuId(null);
+                              try {
+                                await deleteDocument(doc.id);
+                              } catch (err) {
+                                showToast(
+                                  err instanceof Error ? err.message : 'Unable to delete document.',
+                                  'error'
+                                );
+                              }
                             }}
                             className="px-2.5 py-1.5 rounded text-xs text-error hover:bg-error-container text-left flex items-center gap-1.5"
                           >
@@ -334,7 +355,7 @@ export default function DocumentLibraryPage() {
               </span>
               <select
                 value={uploadWsId}
-                onChange={(e) => setUploadWsId(e.target.value)}
+                onChange={(e) => setUploadWsOverride(e.target.value)}
                 className="h-9 px-3 rounded bg-surface border border-outline-variant text-xs text-on-surface focus:outline-none focus:border-secondary"
               >
                 {workspaces.map((ws) => (
@@ -372,11 +393,16 @@ export default function DocumentLibraryPage() {
               <input
                 type="file"
                 multiple
-                accept=".pdf,.docx,.doc,.md,.txt,.csv,.json"
-                onChange={(e) => handleSideFiles(e.target.files)}
+                accept=".pdf,.docx,.md,.txt"
+                onChange={(e) => void handleSideFiles(e.target.files)}
                 className="sr-only"
               />
             </label>
+            {sideError && (
+              <div className="p-2.5 rounded bg-error-container text-xs text-on-error-container">
+                {sideError}
+              </div>
+            )}
           </div>
 
           {/* Indexing Queue */}
@@ -402,28 +428,16 @@ export default function DocumentLibraryPage() {
                       <span className="text-xs font-medium text-on-surface truncate">
                         {doc.title}
                       </span>
-                      <DocumentStatusBadge status={doc.status} progress={doc.progress} />
+                      <DocumentStatusBadge
+                        status={doc.status}
+                        progress={doc.progress}
+                        errorMessage={doc.errorMessage}
+                      />
                     </div>
-                    {doc.status === 'Processing' ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex-1 h-1.5 rounded-full bg-surface overflow-hidden">
-                          <div
-                            className="h-full bg-warning rounded-full"
-                            style={{ width: `${doc.progress ?? 64}%` }}
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => completeProcessingDocument(doc.id)}
-                          className="text-[11px] font-medium text-primary hover:underline shrink-0"
-                        >
-                          Finish
-                        </button>
-                      </div>
-                    ) : (
+                    {doc.status === 'FAILED' || doc.status === 'Failed' ? (
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] text-on-error-container">
-                          {doc.errorMessage || 'Upload failed'}
+                          {doc.errorMessage || 'Processing failed'}
                         </span>
                         <button
                           type="button"
@@ -433,6 +447,14 @@ export default function DocumentLibraryPage() {
                           <RefreshCw className="w-3 h-3" />
                           <span>Retry</span>
                         </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-on-surface-variant">
+                          {doc.status === 'QUEUED'
+                            ? 'Waiting in queue (extraction runs in M4)'
+                            : 'Processing document...'}
+                        </span>
                       </div>
                     )}
                   </div>

@@ -25,7 +25,6 @@ import {
   INITIAL_BOOKMARKS,
   INITIAL_CHATS,
   INITIAL_COMPARISON,
-  INITIAL_DOCUMENTS,
   INITIAL_FLASHCARD_DECKS,
   INITIAL_NOTES,
   INITIAL_QUIZ,
@@ -33,6 +32,12 @@ import {
   INITIAL_TOOL_OUTPUTS,
   INITIAL_USAGE,
 } from '@/lib/seed-data';
+import {
+  ApiDocument,
+  deleteDocument as deleteDocumentApi,
+  listAllDocuments,
+  uploadDocument as uploadDocumentApi,
+} from '@/lib/api/documents';
 import {
   ApiWorkspace,
   createWorkspace as createWorkspaceApi,
@@ -45,7 +50,6 @@ import { useAuth } from './AuthProvider';
 const STORAGE_KEY = 'knowspace_state_v1';
 
 interface LocalPersistedState {
-  documents: DocumentItem[];
   chats: ChatThread[];
   notes: NoteItem[];
   bookmarks: BookmarkCitation[];
@@ -62,6 +66,7 @@ interface LocalPersistedState {
 
 interface PersistedState extends LocalPersistedState {
   workspaces: Workspace[];
+  documents: DocumentItem[];
 }
 
 interface ToastState {
@@ -75,6 +80,9 @@ interface KnowSpaceContextValue extends PersistedState {
   workspacesLoading: boolean;
   workspacesError: string | null;
   refreshWorkspaces: () => Promise<void>;
+  documentsLoading: boolean;
+  documentsError: string | null;
+  refreshDocuments: () => Promise<void>;
   toast: ToastState | null;
   dismissToast: () => void;
   showToast: (message: string, variant?: 'success' | 'error' | 'info') => void;
@@ -110,10 +118,11 @@ interface KnowSpaceContextValue extends PersistedState {
   createFolder: (workspaceId: string, name: string) => void;
 
   // Document actions
+  uploadDocument: (workspaceId: string, file: File) => Promise<DocumentItem>;
   addDocument: (doc: DocumentItem) => void;
   retryFailedDocument: (docId: string) => void;
   completeProcessingDocument: (docId: string) => void;
-  deleteDocument: (docId: string) => void;
+  deleteDocument: (docId: string) => Promise<void>;
 
   // Chat actions
   createChatThread: (documentId: string, title?: string) => ChatThread;
@@ -163,7 +172,6 @@ interface KnowSpaceContextValue extends PersistedState {
 }
 
 const DEFAULT_PERSISTED_STATE: LocalPersistedState = {
-  documents: INITIAL_DOCUMENTS,
   chats: INITIAL_CHATS,
   notes: INITIAL_NOTES,
   bookmarks: INITIAL_BOOKMARKS,
@@ -177,6 +185,42 @@ const DEFAULT_PERSISTED_STATE: LocalPersistedState = {
   accountSettings: INITIAL_ACCOUNT_SETTINGS,
   usage: INITIAL_USAGE,
 };
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function inferDocFileType(fileName: string): DocumentItem['fileType'] {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith('.md') || lower.endsWith('.markdown')) return 'MD';
+  if (lower.endsWith('.docx')) return 'DOCX';
+  if (lower.endsWith('.txt')) return 'TXT';
+  return 'PDF';
+}
+
+function mapApiDocument(doc: ApiDocument): DocumentItem {
+  const created = new Date(doc.createdAt);
+  return {
+    id: doc.id,
+    title: doc.originalFileName,
+    fileType: inferDocFileType(doc.originalFileName),
+    workspaceId: doc.workspaceId,
+    folderName: 'General',
+    sizeLabel: formatFileSize(doc.fileSize),
+    sizeBytes: doc.fileSize,
+    uploadedAt: Number.isNaN(created.getTime())
+      ? 'Just now'
+      : created.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    sortTimestamp: Number.isNaN(created.getTime()) ? Date.now() : created.getTime(),
+    status: doc.status,
+    errorMessage: doc.processingError ?? undefined,
+    pageCount: doc.pageCount ?? 0,
+    headerSubtitle: `${doc.originalFileName}${doc.workspaceName ? ` · ${doc.workspaceName}` : ''}`,
+    pages: [],
+  };
+}
 
 function mapApiWorkspace(ws: ApiWorkspace): Workspace {
   const updatedDate = new Date(ws.updatedAt);
@@ -208,6 +252,9 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = useState(false);
   const [workspacesError, setWorkspacesError] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<DocumentItem[]>([]);
+  const [documentsLoading, setDocumentsLoading] = useState(false);
+  const [documentsError, setDocumentsError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -236,6 +283,26 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
+  const refreshDocuments = useCallback(async () => {
+    if (!user) {
+      setDocuments([]);
+      setDocumentsError(null);
+      return;
+    }
+    setDocumentsLoading(true);
+    setDocumentsError(null);
+    try {
+      const data = await listAllDocuments();
+      setDocuments(data.documents.map(mapApiDocument));
+    } catch (err) {
+      setDocumentsError(
+        err instanceof Error ? err.message : 'Unable to load documents.'
+      );
+    } finally {
+      setDocumentsLoading(false);
+    }
+  }, [user]);
+
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -256,10 +323,43 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
       .finally(() => {
         if (!cancelled) setWorkspacesLoading(false);
       });
+    listAllDocuments()
+      .then((data) => {
+        if (!cancelled) {
+          setDocuments(data.documents.map(mapApiDocument));
+          setDocumentsError(null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDocumentsError(
+            err instanceof Error ? err.message : 'Unable to load documents.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDocumentsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, [user]);
+
+  // Poll every 3 seconds while any document is QUEUED, EXTRACTING, or EMBEDDING
+  const hasPendingDocs = documents.some(
+    (d) => d.status === 'QUEUED' || d.status === 'EXTRACTING' || d.status === 'EMBEDDING'
+  );
+  useEffect(() => {
+    if (!user || !hasPendingDocs) return;
+    const timer = window.setInterval(() => {
+      listAllDocuments()
+        .then((data) => {
+          setDocuments(data.documents.map(mapApiDocument));
+        })
+        .catch(() => undefined);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [user, hasPendingDocs]);
 
   // Load persisted state from localStorage once on mount
   useEffect(() => {
@@ -268,8 +368,9 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<PersistedState>;
-          const { workspaces: _ignored, ...rest } = parsed;
-          void _ignored;
+          const { workspaces: _ignoredWs, documents: _ignoredDocs, ...rest } = parsed;
+          void _ignoredWs;
+          void _ignoredDocs;
           setState((prev) => ({
             ...prev,
             ...rest,
@@ -407,6 +508,7 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
     async (workspaceId: string) => {
       await deleteWorkspaceApi(workspaceId);
       setWorkspaces((prev) => prev.filter((ws) => ws.id !== workspaceId));
+      setDocuments((prev) => prev.filter((d) => d.workspaceId !== workspaceId));
       showToast('Workspace deleted', 'info');
     },
     [showToast]
@@ -441,105 +543,77 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
-  const addDocument = useCallback(
-    (doc: DocumentItem) => {
-      const sizeMb = Math.max(1, Math.round(doc.sizeBytes / (1024 * 1024)));
-      setState((prev) => {
-        const newActivity: ActivityItem = {
-          id: `act-${Date.now()}`,
-          icon: 'upload_file',
-          description: `Uploaded ${doc.title} (${doc.pageCount} ${doc.pageCount === 1 ? 'page' : 'pages'}).`,
-          badgeText: doc.status === 'Indexed' ? 'Indexed' : doc.status,
-          badgeVariant: 'numeric',
-          timeLabel: 'Just now',
-          href: `/documents/${doc.id}`,
-        };
-        return {
-          ...prev,
-          documents: [doc, ...prev.documents],
-          activities: [newActivity, ...prev.activities.slice(0, 14)],
-          usage: {
-            ...prev.usage,
-            documentsUploaded: prev.usage.documentsUploaded + 1,
-            pagesIndexed: prev.usage.pagesIndexed + doc.pageCount,
-          },
-        };
-      });
+  const uploadDocument = useCallback(
+    async (workspaceId: string, file: File) => {
+      const data = await uploadDocumentApi(workspaceId, file);
+      const mapped = mapApiDocument(data.document);
+      setDocuments((prev) => [mapped, ...prev]);
       setWorkspaces((prev) =>
         prev.map((ws) =>
-          ws.id === doc.workspaceId
+          ws.id === workspaceId
             ? {
                 ...ws,
                 updatedLabel: 'Just now',
                 sortTimestamp: Date.now(),
-                storageMb: ws.storageMb + sizeMb,
+                documentCount: (ws.documentCount ?? 0) + 1,
               }
             : ws
         )
       );
-      showToast(`Indexed "${doc.title}"`);
+      showToast(`Uploaded "${mapped.title}" (queued)`);
+      return mapped;
+    },
+    [showToast]
+  );
+
+  const addDocument = useCallback(
+    (doc: DocumentItem) => {
+      setDocuments((prev) => [doc, ...prev]);
+      showToast(`Added "${doc.title}"`);
     },
     [showToast]
   );
 
   const retryFailedDocument = useCallback(
-    (docId: string) => {
-      setState((prev) => ({
-        ...prev,
-        documents: prev.documents.map((d) =>
-          d.id === docId
-            ? {
-                ...d,
-                status: 'Indexed',
-                errorMessage: undefined,
-                progress: undefined,
-                uploadedAt: 'Just now',
-                sortTimestamp: Date.now(),
-              }
-            : d
-        ),
-      }));
-      showToast('Document re-indexed successfully');
+    (_docId: string) => {
+      showToast('Reprocessing will be enabled in M4.', 'info');
     },
     [showToast]
   );
 
   const completeProcessingDocument = useCallback(
-    (docId: string) => {
-      setState((prev) => ({
-        ...prev,
-        documents: prev.documents.map((d) =>
-          d.id === docId
-            ? {
-                ...d,
-                status: 'Indexed',
-                progress: undefined,
-                uploadedAt: 'Just now',
-                sortTimestamp: Date.now(),
-              }
-            : d
-        ),
-      }));
-      showToast('Document indexing completed');
+    (_docId: string) => {
+      showToast('Ingestion pipeline will be enabled in M4.', 'info');
     },
     [showToast]
   );
 
   const deleteDocument = useCallback(
-    (docId: string) => {
-      setState((prev) => ({
-        ...prev,
-        documents: prev.documents.filter((d) => d.id !== docId),
-      }));
-      showToast('Document removed from library', 'info');
+    async (docId: string) => {
+      const target = documents.find((d) => d.id === docId);
+      await deleteDocumentApi(docId);
+      setDocuments((prev) => prev.filter((d) => d.id !== docId));
+      if (target) {
+        setWorkspaces((prev) =>
+          prev.map((ws) =>
+            ws.id === target.workspaceId
+              ? {
+                  ...ws,
+                  documentCount: Math.max(0, (ws.documentCount ?? 1) - 1),
+                }
+              : ws
+          )
+        );
+      }
+      showToast('Document deleted', 'info');
     },
-    [showToast]
+    [documents, showToast]
   );
 
   const createChatThread = useCallback(
     (documentId: string, title?: string): ChatThread => {
       const doc =
-        state.documents.find((d) => d.id === documentId) || state.documents[0];
+        documents.find((d) => d.id === documentId) || documents[0];
       const newThread: ChatThread = {
         id: `chat-${Date.now()}`,
         title: title?.trim() || `Discussion on ${doc?.title || 'Document'}`,
@@ -555,7 +629,7 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
       }));
       return newThread;
     },
-    [state.documents, workspaces]
+    [documents, workspaces]
   );
 
   const appendChatMessages = useCallback(
@@ -868,6 +942,9 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
   const visibleWorkspaces = user ? workspaces : [];
   const visibleWorkspacesLoading = user ? workspacesLoading : false;
   const visibleWorkspacesError = user ? workspacesError : null;
+  const visibleDocuments = user ? documents : [];
+  const visibleDocumentsLoading = user ? documentsLoading : false;
+  const visibleDocumentsError = user ? documentsError : null;
 
   return (
     <KnowSpaceContext.Provider
@@ -877,6 +954,10 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         workspacesLoading: visibleWorkspacesLoading,
         workspacesError: visibleWorkspacesError,
         refreshWorkspaces,
+        documents: visibleDocuments,
+        documentsLoading: visibleDocumentsLoading,
+        documentsError: visibleDocumentsError,
+        refreshDocuments,
         hydrated,
         toast,
         dismissToast,
@@ -896,6 +977,7 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         deleteWorkspace,
         togglePinWorkspace,
         createFolder,
+        uploadDocument,
         addDocument,
         retryFailedDocument,
         completeProcessingDocument,

@@ -59,7 +59,9 @@ export default function DashboardPage() {
   }, [documents]);
 
   const firstIndexedDocId =
-    documents.find((d) => d.status === 'Indexed')?.id || documents[0]?.id || 'doc-market-research';
+    documents.find((d) => d.status === 'READY' || d.status === 'Indexed')?.id ||
+    documents[0]?.id ||
+    '';
 
   return (
     <AppShell breadcrumbs={[{ label: 'Dashboard' }]}>
@@ -309,11 +311,11 @@ export default function DashboardPage() {
                     </div>
 
                     <div className="md:col-span-2 flex items-center md:justify-end gap-2">
-                      {doc.status === 'Failed' ? (
+                      {doc.status === 'Failed' || doc.status === 'FAILED' ? (
                         <button
                           type="button"
                           onClick={() => retryFailedDocument(doc.id)}
-                          title="Retry upload and index document"
+                          title={doc.errorMessage || 'Retry upload and index document'}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-error-container text-on-error-container text-xs font-medium hover:opacity-90 whitespace-nowrap"
                         >
                           <RefreshCw className="w-3 h-3" />
@@ -329,7 +331,11 @@ export default function DashboardPage() {
                           <DocumentStatusBadge status={doc.status} progress={doc.progress} />
                         </button>
                       ) : (
-                        <DocumentStatusBadge status={doc.status} />
+                        <DocumentStatusBadge
+                          status={doc.status}
+                          progress={doc.progress}
+                          errorMessage={doc.errorMessage}
+                        />
                       )}
                     </div>
                   </div>

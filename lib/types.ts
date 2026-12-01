@@ -1,4 +1,12 @@
-export type DocumentStatus = 'Indexed' | 'Processing' | 'Failed';
+export type DocumentStatus =
+  | 'QUEUED'
+  | 'EXTRACTING'
+  | 'EMBEDDING'
+  | 'READY'
+  | 'FAILED'
+  | 'Indexed'
+  | 'Processing'
+  | 'Failed';
 export type DocumentFileType = 'PDF' | 'DOCX' | 'MD' | 'TXT';
 
 export interface DocumentTable {

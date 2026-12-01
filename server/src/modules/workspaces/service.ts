@@ -1,5 +1,6 @@
 import { AppError } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
+import { StorageAdapter } from '../../lib/storage';
 import { CreateWorkspaceInput, UpdateWorkspaceInput } from './schema';
 
 export interface WorkspaceDto {
@@ -98,13 +99,28 @@ export async function updateWorkspace(
   return getWorkspace(userId, workspaceId);
 }
 
-export async function deleteWorkspace(userId: string, workspaceId: string): Promise<void> {
+export async function deleteWorkspace(
+  userId: string,
+  workspaceId: string,
+  storage?: StorageAdapter
+): Promise<void> {
+  const docs = storage
+    ? await prisma.document.findMany({
+        where: { workspaceId, workspace: { userId } },
+        select: { storageKey: true },
+      })
+    : [];
+
   const result = await prisma.workspace.deleteMany({
     where: { id: workspaceId, userId },
   });
 
   if (result.count === 0) {
     throw new AppError(404, 'NOT_FOUND', 'Workspace not found.');
+  }
+
+  if (storage && docs.length > 0) {
+    await Promise.all(docs.map((d) => storage.delete(d.storageKey).catch(() => undefined)));
   }
 }
 

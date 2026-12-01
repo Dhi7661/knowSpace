@@ -3,14 +3,21 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
 import { AppError } from './lib/errors';
+import { LocalStorageAdapter, StorageAdapter } from './lib/storage';
 import { requireCsrfHeader } from './middleware/csrf';
 import { createAuthRouter } from './modules/auth/routes';
+import {
+  createDocumentsRouter,
+  createWorkspaceDocumentsRouter,
+} from './modules/documents/routes';
 import { createWorkspacesRouter } from './modules/workspaces/routes';
 
 export interface AppOptions {
   clientOrigin: string;
   jwtSecret?: string;
   jwtExpiresIn?: string;
+  maxUploadMb?: number;
+  storage?: StorageAdapter;
   isProduction?: boolean;
   isTest?: boolean;
 }
@@ -24,6 +31,8 @@ export function createApp({
   clientOrigin,
   jwtSecret = 'test-only-secret-at-least-32-characters-long',
   jwtExpiresIn = '7d',
+  maxUploadMb = 10,
+  storage = new LocalStorageAdapter('./storage/uploads'),
   isProduction = false,
   isTest = false,
 }: AppOptions) {
@@ -52,9 +61,19 @@ export function createApp({
       jwtExpiresIn,
       isProduction,
       isTest,
+      storage,
     })
   );
-  app.use('/api/workspaces', createWorkspacesRouter(jwtSecret));
+  app.use('/api/workspaces', createWorkspacesRouter(jwtSecret, storage));
+  app.use(
+    '/api/workspaces',
+    createWorkspaceDocumentsRouter({
+      jwtSecret,
+      maxUploadMb,
+      storage,
+    })
+  );
+  app.use('/api/documents', createDocumentsRouter({ jwtSecret, storage }));
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({

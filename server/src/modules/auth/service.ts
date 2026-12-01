@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AppError } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
+import { StorageAdapter } from '../../lib/storage';
 import { LoginInput, RegisterInput } from './schema';
 
 const BCRYPT_ROUNDS = 12;
@@ -70,9 +71,20 @@ export async function loginUser(input: LoginInput) {
   };
 }
 
-export async function deleteUser(userId: string) {
+export async function deleteUser(userId: string, storage?: StorageAdapter) {
+  const docs = storage
+    ? await prisma.document.findMany({
+        where: { workspace: { userId } },
+        select: { storageKey: true },
+      })
+    : [];
+
   await prisma.user.delete({
     where: { id: userId },
   });
+
+  if (storage && docs.length > 0) {
+    await Promise.all(docs.map((d) => storage.delete(d.storageKey).catch(() => undefined)));
+  }
 }
 

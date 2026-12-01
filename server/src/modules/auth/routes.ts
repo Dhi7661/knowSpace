@@ -1,5 +1,6 @@
 import { CookieOptions, Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { StorageAdapter } from '../../lib/storage';
 import { AUTH_COOKIE_NAME, createAuthMiddleware } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
 import { loginSchema, registerSchema } from './schema';
@@ -10,6 +11,7 @@ export interface AuthRouterOptions {
   jwtExpiresIn: string;
   isProduction: boolean;
   isTest?: boolean;
+  storage?: StorageAdapter;
 }
 
 export function createAuthRouter({
@@ -17,6 +19,7 @@ export function createAuthRouter({
   jwtExpiresIn,
   isProduction,
   isTest = false,
+  storage,
 }: AuthRouterOptions) {
   const router = Router();
   const requireAuth = createAuthMiddleware(jwtSecret);
@@ -81,7 +84,7 @@ export function createAuthRouter({
 
   router.delete('/me', requireAuth, async (req, res, next) => {
     try {
-      await deleteUser(req.user!.id);
+      await deleteUser(req.user!.id, storage);
       res.clearCookie(AUTH_COOKIE_NAME, {
         httpOnly: true,
         sameSite: 'lax',

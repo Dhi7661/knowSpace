@@ -51,7 +51,8 @@ export default function ChatHistoryPage() {
   }, [chats, query, workspaceFilter, documents]);
 
   const handleNewChat = () => {
-    const firstDoc = documents.find((d) => d.status === 'Indexed') || documents[0];
+    const firstDoc =
+      documents.find((d) => d.status === 'READY' || d.status === 'Indexed') || documents[0];
     if (!firstDoc) return;
     const thread = createChatThread(firstDoc.id, `New conversation on ${firstDoc.title}`);
     router.push(`/documents/${firstDoc.id}?chatId=${thread.id}`);
