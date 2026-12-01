@@ -9,12 +9,12 @@ Three services are deployed separately: the Next.js frontend, the Express API, a
 | Frontend | Vercel | Next.js app from the repository root |
 | API | Render or Railway | Express app in `server/` |
 | Database | Neon or Supabase | PostgreSQL with pgvector |
-| Files | Cloudflare R2 or Supabase Storage | Uploaded documents |
+| Files | Backblaze B2 (S3-compatible) | Uploaded documents |
 
 ## Steps
 
 1. **Database.** Create a Postgres database on Neon or Supabase. Enable pgvector with `CREATE EXTENSION vector;`. Copy the connection string.
-2. **File storage.** Create an R2 bucket or a Supabase Storage bucket. Add `R2Storage` to the storage adapter (D007). Store the credentials as environment variables.
+2. **File storage.** Create a Backblaze B2 bucket and application key (D012). Add the S3-compatible storage adapter in M3/M11 and store the credentials as environment variables.
 3. **API.** Create a service on Render or Railway with the root directory set to `server/`.
    - Build command: `npm install && npx prisma migrate deploy && npm run build`
    - Start command: `node dist/index.js`
@@ -46,7 +46,7 @@ Three services are deployed separately: the Next.js frontend, the Express API, a
 | `RETRIEVAL_MIN_SCORE` | From the evaluation |
 | `MAX_UPLOAD_MB` | `10` |
 | `CHAT_RATE_LIMIT_PER_MIN` | For example `10` |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | **Not in plan v1.1's variable list yet.** Add them to `server/.env.example` when the R2 adapter is built. |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Backblaze B2 S3-compatible credentials (added to `server/.env.example` when the S3 adapter is built in M3). |
 
 `UPLOAD_DIR` is for local development only. Don't rely on local disk in production.
 

@@ -10,11 +10,12 @@ Short records of the key technical choices. To change an accepted decision, add 
 | D004 | Prisma for schema and migrations, raw SQL for vector columns | Accepted | 2026-12-01 |
 | D005 | 768-dimension embeddings | Accepted | 2026-12-01 |
 | D006 | In-process processing queue, no Redis | Accepted | 2026-12-01 |
-| D007 | File storage behind an adapter: local now, R2 in production | Accepted | 2026-12-01 |
+| D007 | File storage behind an adapter: local now, R2 in production | Superseded by D012 | 2026-12-01 |
 | D008 | Where the login token is stored and how auth cookies reach the API | Accepted (Option B) | 2026-12-01 |
 | D009 | Gemini is called only from the API | Accepted | 2026-12-01 |
 | D010 | Flashcards, comparison, notes, bookmarks, and search are Stretch | Accepted | 2026-12-01 |
 | D011 | Vite is not used. The existing Next.js UI is kept, not rebuilt. | Accepted | 2026-12-01 |
+| D012 | S3-compatible object storage (Backblaze B2) in production instead of Cloudflare R2 | Accepted | 2026-12-01 |
 
 ## D001: Keep the Next.js frontend
 
@@ -103,3 +104,11 @@ Short records of the key technical choices. To change an accepted decision, add 
 **Context:** Plan v1.0 specified React with Vite. The generated Next.js UI already exists.
 
 **Decision:** Use Next.js. Plan v1.1 reflects this.
+
+## D012: Backblaze B2 (S3-compatible) for production file storage
+
+**Context:** Cloudflare R2 requires adding a payment card to activate the free tier. Backblaze B2 provides 10 GB permanently free without a credit card, never pauses for inactivity, and exposes an S3-compatible API.
+
+**Decision:** Keep the storage adapter interface from D007 (`LocalStorage` in development), and use an S3-compatible adapter (`S3Storage` / Backblaze B2) in production.
+
+**Consequences:** Configure `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY` in the API environment instead of R2-specific variables (see docs/DEPLOYMENT.md).
