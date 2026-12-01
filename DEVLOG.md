@@ -22,9 +22,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M1: Auth and database
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Prisma schema and initial migration (`20261201141515_init` with `CREATE EXTENSION IF NOT EXISTS vector` and HNSW index on `DocumentChunk.embedding`); Express auth routes (`/api/auth/register`, `login`, `logout`, `me`, `DELETE /me`) with `httpOnly` `SameSite=Lax` cookies, CSRF header check (`X-Requested-With: KnowSpace`), `express-rate-limit`, and Zod validation; Next.js `/api/*` rewrite, `AuthProvider` route protection, `/login`, `/register`, logout, and account deletion. Added `server/` deps (`@prisma/client`, `prisma`, `bcryptjs`, `cookie-parser`, `express-rate-limit`, `jsonwebtoken`) for ORM, password hashing, cookie parsing, rate limiting, and JWT signing.
+- **Broke:** Local Windows PostgreSQL occupied port `5432`, causing `P1000` auth errors when Prisma connected to `localhost:5432` instead of the Docker `pgvector` container.
+- **Learned:** Remapping Docker Postgres to port `5433` in `docker-compose.yml` isolates it cleanly from host Postgres; Next.js `rewrites()` keeps browser auth on one origin for `httpOnly` cookies.
 
 ## M2: Workspaces and dashboard
 

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { FEATURES } from '@/lib/features';
+import { useAuth } from './AuthProvider';
 import { useKnowSpace } from './KnowSpaceProvider';
 import { UploadModal } from './UploadModal';
 import { CreateWorkspaceModal } from './CreateWorkspaceModal';
@@ -108,6 +109,7 @@ export function AppShell({
   noMainPadding = false,
 }: AppShellProps) {
   const pathname = usePathname();
+  const { user, logoutUser } = useAuth();
   const {
     accountSettings,
     workspaces,
@@ -123,13 +125,16 @@ export function AppShell({
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
+  const displayName = user?.name || accountSettings.fullName;
+  const displayEmail = user?.email || accountSettings.email;
+
   const initials = useMemo(() => {
-    const parts = accountSettings.fullName.trim().split(/\s+/);
+    const parts = displayName.trim().split(/\s+/);
     if (parts.length >= 2) {
       return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
     }
-    return accountSettings.fullName.slice(0, 2).toUpperCase() || 'AM';
-  }, [accountSettings.fullName]);
+    return displayName.slice(0, 2).toUpperCase() || 'AM';
+  }, [displayName]);
 
   const totalStorageGb = useMemo(() => {
     const mb = workspaces.reduce((sum, w) => sum + w.storageMb, 0);
@@ -460,10 +465,10 @@ export function AppShell({
                 <div className="absolute right-0 mt-2 w-56 bg-surface-container border border-outline-variant rounded-md z-30 overflow-hidden">
                   <div className="px-4 py-3 border-b border-outline-variant">
                     <p className="text-xs font-semibold text-on-surface truncate">
-                      {accountSettings.fullName}
+                      {displayName}
                     </p>
                     <p className="text-[11px] text-on-surface-variant truncate">
-                      {accountSettings.email}
+                      {displayEmail}
                     </p>
                   </div>
                   <div className="p-1.5 flex flex-col">
@@ -490,6 +495,16 @@ export function AppShell({
                     >
                       Usage Overview
                     </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        void logoutUser();
+                      }}
+                      className="mt-1 pt-1.5 border-t border-outline-variant px-2.5 py-1.5 rounded text-left text-xs text-error hover:bg-error-container"
+                    >
+                      Log out
+                    </button>
                   </div>
                 </div>
               )}

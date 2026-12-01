@@ -7,7 +7,7 @@ This file mirrors section 9 of the build plan. When the routes exist, the server
 ## Conventions
 
 - JSON in and out. Use multipart only for uploads.
-- Send `Authorization: Bearer <token>` on every request except register and login. (This header applies while D008 is set to `localStorage`. Update this line if D008 changes.)
+- Auth (D008 Option B): Express issues an `httpOnly`, `SameSite=Lax` (`Secure` in production) cookie on register/login and clears it on logout. Browser requests go through `/api/*` (rewritten by Next.js to Express). State-changing requests (`POST`, `PATCH`, `PUT`, `DELETE`) require `X-Requested-With: KnowSpace`.
 - Errors use one shape:
 
 ```json
@@ -22,8 +22,9 @@ This file mirrors section 9 of the build plan. When the routes exist, the server
 
 | Method | Path | Body or params | Success | Notes |
 |---|---|---|---|---|
-| POST | `/api/auth/register` | name, email, password | 201 `{ user, token }` | Password minimum length 8 |
-| POST | `/api/auth/login` | email, password | 200 `{ user, token }` | Same error for wrong email or password |
+| POST | `/api/auth/register` | name, email, password | 201 `{ user }` | Sets auth cookie; password minimum length 8 |
+| POST | `/api/auth/login` | email, password | 200 `{ user }` | Sets auth cookie; same error for wrong email or password |
+| POST | `/api/auth/logout` | none | 204 | Clears auth cookie |
 | GET | `/api/auth/me` | none | 200 `{ user }` | |
 | DELETE | `/api/auth/me` | none | 204 | Deletes the user and all their data and files |
 | GET | `/api/workspaces` | none | 200 `{ workspaces }` | Includes document and chat counts |

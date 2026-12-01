@@ -11,7 +11,7 @@ Short records of the key technical choices. To change an accepted decision, add 
 | D005 | 768-dimension embeddings | Accepted | 2026-12-01 |
 | D006 | In-process processing queue, no Redis | Accepted | 2026-12-01 |
 | D007 | File storage behind an adapter: local now, R2 in production | Accepted | 2026-12-01 |
-| D008 | Where the login token is stored and how auth cookies reach the API | **Open. Decide before M1.** | 2026-12-01 |
+| D008 | Where the login token is stored and how auth cookies reach the API | Accepted (Option B) | 2026-12-01 |
 | D009 | Gemini is called only from the API | Accepted | 2026-12-01 |
 | D010 | Flashcards, comparison, notes, bookmarks, and search are Stretch | Accepted | 2026-12-01 |
 | D011 | Vite is not used. The existing Next.js UI is kept, not rebuilt. | Accepted | 2026-12-01 |
@@ -72,7 +72,7 @@ Short records of the key technical choices. To change an accepted decision, add 
 
 **Consequences:** R2 variables must be added to the environment list when the adapter is built (see docs/DEPLOYMENT.md).
 
-## D008: Login token storage and auth cookies (open)
+## D008: Login token storage and auth cookies (Accepted: Option B)
 
 **Context:** The build plan is inconsistent here. Sections 3 and 13.3 specify `localStorage`. Section 1.1 mentions httpOnly cookies. The external review also recommended httpOnly cookies. A token in `localStorage` can be read by any script that runs on the page.
 
@@ -82,11 +82,9 @@ Short records of the key technical choices. To change an accepted decision, add 
 - **B. httpOnly, Secure, SameSite=Lax cookie, with the browser calling `/api/*` through a Next.js rewrite to Express.** The browser sees one origin, so CORS and cross-site cookie rules mostly don't apply. Add a check for a custom request header on state-changing requests.
 - **C. httpOnly cookie with the API on a separate domain.** Needs SameSite=None, Secure, and careful CORS. The most setup.
 
-**Recommendation:** B. It removes the readable-token risk and most CORS work.
+**Decision:** Option B. Express sets the JWT in an `httpOnly`, `SameSite=Lax` (`Secure` in production) cookie, Next.js rewrites `/api/*` to Express, and state-changing requests require `X-Requested-With: KnowSpace`.
 
-**Risks to verify before choosing B:** the rewrite must pass SSE streams without buffering, and it must forward `Set-Cookie` headers correctly in development and in production.
-
-**Decision needed by:** M1 (auth milestone).
+**Risks to verify:** the rewrite must pass SSE streams without buffering (verify in M5), and it must forward `Set-Cookie` headers correctly in development and in production.
 
 ## D009: Gemini only from the API
 

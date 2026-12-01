@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Manrope, DM_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { KnowSpaceProvider } from '@/components/KnowSpaceProvider';
+import { AuthProvider } from '@/components/AuthProvider';
 
 const manrope = Manrope({
   subsets: ['latin'],
@@ -49,7 +50,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${manrope.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
     >
       <body suppressHydrationWarning className="bg-surface text-on-surface font-body antialiased">
-        <KnowSpaceProvider>{children}</KnowSpaceProvider>
+        <AuthProvider>
+          <KnowSpaceProvider>{children}</KnowSpaceProvider>
+        </AuthProvider>
       </body>
     </html>
   );

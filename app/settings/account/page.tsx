@@ -4,15 +4,21 @@ import React, { useState } from 'react';
 import { AlertTriangle, Save } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { SettingsSubNav } from '@/components/SettingsSubNav';
+import { useAuth } from '@/components/AuthProvider';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
 import { AccountSettings } from '@/lib/types';
 
 export default function AccountSettingsPage() {
+  const { user, deleteCurrentAccount } = useAuth();
   const { accountSettings, saveAccountSettings, resetDemoWorkspaceData } = useKnowSpace();
   const [localDraft, setLocalDraft] = useState<AccountSettings | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
-  const draft = localDraft ?? accountSettings;
+  const draft = localDraft ?? {
+    ...accountSettings,
+    fullName: user?.name || accountSettings.fullName,
+    email: user?.email || accountSettings.email,
+  };
   const setDraft = (next: AccountSettings) => setLocalDraft(next);
 
   const initials = draft.fullName
@@ -262,13 +268,14 @@ export default function AccountSettingsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   resetDemoWorkspaceData();
                   setConfirmResetOpen(false);
+                  await deleteCurrentAccount();
                 }}
                 className="h-8 px-3 rounded bg-error text-on-error text-xs font-medium"
               >
-                Confirm reset
+                Confirm delete
               </button>
             </div>
           )}

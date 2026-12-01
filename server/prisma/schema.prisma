@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DocumentStatus {
+  QUEUED
+  EXTRACTING
+  EMBEDDING
+  READY
+  FAILED
+}
+
+enum Role {
+  USER
+  ASSISTANT
+}
+
+enum MessageStatus {
+  COMPLETE
+  STOPPED
+  ERROR
+}
+
+model User {
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  passwordHash String
+  createdAt    DateTime    @default(now())
+  workspaces   Workspace[]
+}
+
+model Workspace {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  documents   Document[]
+  chats       Chat[]
+
+  @@index([userId])
+}
+
+model Document {
+  id               String         @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  originalFileName String
+  storageKey       String
+  mimeType         String
+  fileSize         Int
+  sha256           String
+  pageCount        Int?
+  status           DocumentStatus @default(QUEUED)
+  processingError  String?
+  summary          String?
+  summaryUpdatedAt DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  chunks           DocumentChunk[]
+  quizzes          Quiz[]
+
+  @@index([workspaceId])
+  @@index([workspaceId, sha256])
+}
+
+model DocumentChunk {
+  id         String     @id @default(cuid())
+  documentId String
+  document   Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex Int
+  pageNumber Int?
+  locator    String
+  content    String     @db.Text
+  tokenCount Int
+  embedding  Unsupported("vector(768)")
+  citations  Citation[]
+
+  @@index([documentId])
+}
+
+model Chat {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title       String    @default("New chat")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  messages    Message[]
+
+  @@index([workspaceId])
+}
+
+model Message {
+  id           String        @id @default(cuid())
+  chatId       String
+  chat         Chat          @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  role         Role
+  content      String        @db.Text
+  status       MessageStatus @default(COMPLETE)
+  modelName    String?
+  inputTokens  Int?
+  outputTokens Int?
+  feedback     Int?
+  createdAt    DateTime      @default(now())
+  citations    Citation[]
+
+  @@index([chatId])
+}
+
+model Citation {
+  id         String        @id @default(cuid())
+  messageId  String
+  message    Message       @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  chunkId    String
+  chunk      DocumentChunk @relation(fields: [chunkId], references: [id], onDelete: Cascade)
+  sourceNo   Int
+  quotedText String        @db.Text
+
+  @@index([messageId])
+}
+
+model Quiz {
+  id         String         @id @default(cuid())
+  documentId String
+  document   Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  title      String
+  difficulty String
+  createdAt  DateTime       @default(now())
+  questions  QuizQuestion[]
+  attempts   QuizAttempt[]
+}
+
+model QuizQuestion {
+  id          String @id @default(cuid())
+  quizId      String
+  quiz        Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  position    Int
+  type        String
+  question    String @db.Text
+  options     Json?
+  answer      String
+  explanation String @db.Text
+  locator     String
+
+  @@index([quizId])
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  score     Int
+  total     Int
+  createdAt DateTime @default(now())
+
+  @@index([quizId])
+}
+

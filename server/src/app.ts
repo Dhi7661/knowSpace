@@ -1,10 +1,17 @@
 import express, { NextFunction, Request, Response } from 'express';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
+import { AppError } from './lib/errors';
+import { requireCsrfHeader } from './middleware/csrf';
+import { createAuthRouter } from './modules/auth/routes';
 
 export interface AppOptions {
   clientOrigin: string;
+  jwtSecret?: string;
+  jwtExpiresIn?: string;
   isProduction?: boolean;
+  isTest?: boolean;
 }
 
 interface HttpError extends Error {
@@ -12,7 +19,13 @@ interface HttpError extends Error {
   code?: string;
 }
 
-export function createApp({ clientOrigin, isProduction = false }: AppOptions) {
+export function createApp({
+  clientOrigin,
+  jwtSecret = 'test-only-secret-at-least-32-characters-long',
+  jwtExpiresIn = '7d',
+  isProduction = false,
+  isTest = false,
+}: AppOptions) {
   const app = express();
 
   app.use(helmet());
@@ -23,10 +36,22 @@ export function createApp({ clientOrigin, isProduction = false }: AppOptions) {
     })
   );
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.status(200).json({ status: 'ok' });
   });
+
+  app.use('/api', requireCsrfHeader);
+  app.use(
+    '/api/auth',
+    createAuthRouter({
+      jwtSecret,
+      jwtExpiresIn,
+      isProduction,
+      isTest,
+    })
+  );
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({
@@ -38,6 +63,15 @@ export function createApp({ clientOrigin, isProduction = false }: AppOptions) {
   });
 
   app.use((err: HttpError, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof AppError) {
+      return res.status(err.status).json({
+        error: {
+          code: err.code,
+          message: err.message,
+        },
+      });
+    }
+
     const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
     const code = err.code ?? (status === 400 ? 'BAD_REQUEST' : 'INTERNAL_ERROR');
     const message =
@@ -45,7 +79,7 @@ export function createApp({ clientOrigin, isProduction = false }: AppOptions) {
         ? 'Internal server error'
         : err.message || 'Internal server error';
 
-    res.status(status).json({
+    return res.status(status).json({
       error: {
         code,
         message,
@@ -55,4 +89,3 @@ export function createApp({ clientOrigin, isProduction = false }: AppOptions) {
 
   return app;
 }
-
