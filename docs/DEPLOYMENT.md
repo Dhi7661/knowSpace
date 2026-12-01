@@ -16,7 +16,7 @@ Three services are deployed separately: the Next.js frontend, the Express API, a
 1. **Database.** Create a Postgres database on Neon or Supabase. Enable pgvector with `CREATE EXTENSION vector;`. Copy the connection string.
 2. **File storage.** Create a Backblaze B2 bucket and application key (D012). Add the S3-compatible storage adapter in M3/M11 and store the credentials as environment variables.
 3. **API.** Create a service on Render or Railway with the root directory set to `server/`.
-   - Build command: `npm install && npx prisma migrate deploy && npm run build`
+   - Build command: `npm install --include=dev && npx prisma migrate deploy && npm run build`
    - Start command: `node dist/index.js`
    - Set every API environment variable (table below).
 4. **Frontend.** Create a Vercel project with the repository root as its root directory.
