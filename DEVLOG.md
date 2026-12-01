@@ -16,9 +16,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M0: Setup and audit
 
-- **Built:** [clone of AI Studio repo, server/ folder, Docker Postgres, health route, audit findings]
-- **Broke:**
-- **Learned:**
+- **Built:** Audited AI Studio generated code (`docs/AUDIT.md`), scaffolded `server/` Express + TypeScript API (`express`, `cors`, `helmet`, `dotenv`, `zod`, `tsx`, `vitest`, `supertest`) with Zod env validation and `GET /api/health`, and added `docker-compose.yml` for Postgres 16 + pgvector.
+- **Broke:** Nothing in app code; `chore/docs` was initially unmerged on `main` and fast-forwarded before tagging `ai-studio-baseline`.
+- **Learned:** All five generated AI routes run on Next.js server routes, while PDF/DOCX uploads are currently read as raw text in `UploadModal.tsx`.
 
 ## M1: Auth and database
 
