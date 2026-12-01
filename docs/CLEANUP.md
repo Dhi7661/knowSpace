@@ -37,7 +37,17 @@
 
 ## Prototype AI Importers (Phase 3)
 
-*(Populated in Phase 3.)*
+- `lib/gemini.ts:1` — imported `@google/genai` (`GoogleGenAI`)
+- `app/api/ai/chat/route.ts:2-3` — imported `@google/genai` and `@/lib/gemini`
+- `app/api/ai/compare/route.ts:2-3` — imported `@google/genai` and `@/lib/gemini`
+- `app/api/ai/flashcards/route.ts:2-3` — imported `@google/genai` and `@/lib/gemini`
+- `app/api/ai/quiz/route.ts:2-3` — imported `@google/genai` and `@/lib/gemini`
+- `app/api/ai/summarize/route.ts:2-3` — imported `@google/genai` and `@/lib/gemini`
+- `app/documents/[id]/page.tsx:219` — `fetch('/api/ai/chat', ...)`
+- `app/ai-tools/summarizer/page.tsx:54` — `fetch('/api/ai/summarize', ...)`
+- `app/ai-tools/quiz/page.tsx:60` — `fetch('/api/ai/quiz', ...)`
+- `app/ai-tools/flashcards/page.tsx:73` — `fetch('/api/ai/flashcards', ...)`
+- `app/ai-tools/compare/page.tsx:34` — `fetch('/api/ai/compare', ...)`
 
 ---
 

@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { AiUnavailable } from '@/components/AiUnavailable';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
 import { ChatMessage, CitationRef } from '@/lib/types';
 
@@ -184,96 +185,12 @@ function DocumentReaderInner({ id }: { id: string }) {
 
   const submitQuestion = async (questionText: string) => {
     const trimmed = questionText.trim();
-    if (!trimmed || isGenerating) return;
-
-    setErrorState(null);
-    setIsGenerating(true);
+    if (!trimmed) return;
     setInputText('');
-
-    let targetThreadId = activeChatId;
-    if (!targetThreadId) {
-      const created = createChatThread(doc.id, trimmed.slice(0, 48));
-      targetThreadId = created.id;
-      setActiveChatId(created.id);
-    }
-
-    const nowLabel = new Date().toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
+    setErrorState({
+      message: 'This feature is not available yet.',
+      lastQuestion: trimmed,
     });
-
-    const userMsg: ChatMessage = {
-      id: `msg-${Date.now()}-u`,
-      role: 'user',
-      timestamp: nowLabel,
-      content: trimmed,
-    };
-
-    try {
-      const docsPayload =
-        scopeMode === 'page'
-          ? [{ ...doc, pages: [pageData] }]
-          : [doc];
-
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: trimmed,
-          history: activeThread?.messages || [],
-          documents: docsPayload,
-          model: selectedModel,
-          settings: aiSettings,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to generate grounded response.');
-      }
-
-      const citations: CitationRef[] = Array.isArray(data.citations)
-        ? data.citations.map((c: CitationRef, idx: number) => ({
-            sourceLabel: c.sourceLabel || `Source ${idx + 1}`,
-            documentId: doc.id,
-            documentTitle: doc.title,
-            pageNumber: Math.min(Math.max(1, Number(c.pageNumber) || currentPage), totalPages),
-            quote: c.quote || '',
-          }))
-        : [];
-
-      const assistantMsg: ChatMessage = {
-        id: `msg-${Date.now()}-a`,
-        role: 'assistant',
-        timestamp: nowLabel,
-        content: data.answer || 'No response returned.',
-        keyFindings: Array.isArray(data.keyFindings) ? data.keyFindings : [],
-        citations: aiSettings.inlinePageCitations ? citations : [],
-      };
-
-      appendChatMessages(targetThreadId, userMsg, assistantMsg);
-      recordQuestionAsked(
-        doc.title,
-        doc.id,
-        citations[0] ? `p. ${citations[0].pageNumber}` : `p. ${currentPage}`
-      );
-
-      if (citations[0]) {
-        setSelectedCitation(citations[0]);
-        if (aiSettings.autoHighlightPassages) {
-          setCurrentPage(citations[0].pageNumber);
-          setHighlightPulsePage(citations[0].pageNumber);
-        }
-      }
-    } catch (err) {
-      setErrorState({
-        message:
-          err instanceof Error ? err.message : 'Unable to reach AI assistant right now.',
-        lastQuestion: trimmed,
-      });
-    } finally {
-      setIsGenerating(false);
-    }
   };
 
   return (
@@ -674,113 +591,7 @@ function DocumentReaderInner({ id }: { id: string }) {
 
             {/* Chat Messages Body */}
             <div className="p-4 flex flex-col gap-4 flex-1 overflow-y-auto">
-              {(!activeThread || activeThread.messages.length === 0) &&
-                !isGenerating &&
-                !errorState && (
-                  <div className="py-10 px-2 flex flex-col items-start justify-center gap-2">
-                    <MessageSquare className="w-5 h-5 text-on-surface-variant" />
-                    <h3 className="font-title text-sm font-semibold text-on-surface">
-                      No conversation yet.
-                    </h3>
-                    <p className="text-xs text-on-surface-variant text-pretty">
-                      Ask a question about {doc.title} or pick a prompt below to get
-                      citation-backed answers.
-                    </p>
-                  </div>
-                )}
-
-              {activeThread?.messages.map((msg) =>
-                msg.role === 'user' ? (
-                  <div key={msg.id} className="flex flex-col items-end gap-1">
-                    <div className="px-3.5 py-2.5 rounded-md bg-primary text-on-primary max-w-xs">
-                      <p className="text-[13px] leading-snug">{msg.content}</p>
-                    </div>
-                    <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                      {msg.timestamp}
-                    </span>
-                  </div>
-                ) : (
-                  <div key={msg.id} className="flex flex-col gap-2.5">
-                    <div className="p-3.5 rounded-md bg-surface border border-outline-variant flex flex-col gap-2.5">
-                      <p className="text-[13px] text-on-surface font-medium leading-relaxed">
-                        {msg.content}
-                      </p>
-
-                      {msg.keyFindings && msg.keyFindings.length > 0 && (
-                        <div className="flex flex-col gap-1.5">
-                          <span className="text-[11px] font-medium text-on-surface-variant uppercase">
-                            Key findings
-                          </span>
-                          <ul className="flex flex-col gap-1.5 pl-4 list-disc text-[13px] text-on-surface">
-                            {msg.keyFindings.map((finding, idx) => (
-                              <li key={idx} className="text-pretty">
-                                {finding}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {msg.citations && msg.citations.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          {msg.citations.map((cit, idx) => (
-                            <button
-                              key={`${cit.sourceLabel}-${idx}`}
-                              type="button"
-                              onClick={() => handleCitationClick(cit)}
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm font-mono text-[11px] border transition-colors ${
-                                selectedCitation?.quote === cit.quote &&
-                                selectedCitation?.pageNumber === cit.pageNumber
-                                  ? 'bg-primary text-on-primary border-primary'
-                                  : 'bg-accent-tint border-aged-brass text-on-surface hover:bg-moss-tint'
-                              }`}
-                            >
-                              <span>[{cit.sourceLabel}]</span>
-                              <span>· p. {cit.pageNumber}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )
-              )}
-
-              {isGenerating && (
-                <div className="p-3.5 rounded-md bg-surface border border-outline-variant flex items-center gap-2.5">
-                  <Hourglass className="w-4 h-4 text-primary shrink-0 animate-pulse" />
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-xs font-medium text-on-surface">
-                      Retrieving citations across {totalPages} pages...
-                    </span>
-                    <span className="font-mono text-[11px] text-on-surface-variant">
-                      {selectedModel === 'gemini-4-hydrogen'
-                        ? 'Gemini 4 Hydrogen'
-                        : 'Gemini 3.1 Flash Lite'}{' '}
-                      · Grounded synthesis
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {errorState && (
-                <div className="p-3.5 rounded-md bg-error-container border border-outline-variant flex flex-col items-start gap-2">
-                  <div className="flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-on-error-container" />
-                    <span className="text-xs font-semibold text-on-error-container">
-                      Error generating answer
-                    </span>
-                  </div>
-                  <p className="text-xs text-on-error-container">{errorState.message}</p>
-                  <button
-                    type="button"
-                    onClick={() => submitQuestion(errorState.lastQuestion)}
-                    className="px-3 py-1 rounded bg-surface-container border border-outline-variant text-xs font-medium text-on-surface hover:bg-moss-tint"
-                  >
-                    Retry
-                  </button>
-                </div>
-              )}
+              <AiUnavailable />
 
               {/* Selected Source Reference Card */}
               {selectedCitation && (

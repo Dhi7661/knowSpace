@@ -3,10 +3,10 @@
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Check, Copy, NotebookPen, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { AiUnavailable } from '@/components/AiUnavailable';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
-import { SummaryResult } from '@/lib/types';
 
 function SummarizerInner() {
   const router = useRouter();
@@ -42,59 +42,8 @@ function SummarizerInner() {
     );
   };
 
-  const handleGenerate = async (e: React.FormEvent) => {
+  const handleGenerate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedDocIds.length === 0 || isGenerating) return;
-
-    setError(null);
-    setIsGenerating(true);
-
-    try {
-      const selectedDocs = documents.filter((d) => selectedDocIds.includes(d.id));
-      const res = await fetch('/api/ai/summarize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          documents: selectedDocs,
-          length,
-          summaryType,
-          model: aiSettings.defaultModel,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to generate summary.');
-      }
-
-      const pagesAnalyzed = selectedDocs.reduce((sum, d) => sum + d.pageCount, 0);
-      const result: SummaryResult = {
-        id: `sum-${Date.now()}`,
-        documentIds: selectedDocs.map((d) => d.id),
-        documentTitles: selectedDocs.map((d) => d.title),
-        summaryType,
-        length,
-        generatedAt: 'Generated just now',
-        pagesAnalyzed,
-        overview: data.overview || '',
-        mainFindings: Array.isArray(data.mainFindings) ? data.mainFindings : [],
-        importantDetails: data.importantDetails || '',
-        keyTakeaways: Array.isArray(data.keyTakeaways) ? data.keyTakeaways : [],
-        references: Array.isArray(data.references) ? data.references : [],
-      };
-      setSummaryResult(result);
-      recordToolRun(
-        'Summary',
-        `${selectedDocs[0]?.title || 'Documents'} — ${summaryType}`,
-        '/ai-tools/summarizer',
-        `Summary generated for ${selectedDocs.map((d) => d.title).join(', ')}.`,
-        `${result.references.length || pagesAnalyzed} citations`,
-        'citation'
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to summarize documents.');
-    } finally {
-      setIsGenerating(false);
-    }
   };
 
   const handleCopy = async () => {
@@ -255,97 +204,8 @@ function SummarizerInner() {
         </form>
 
         {/* Output Panel (8 cols) */}
-        <section className="lg:col-span-8 bg-surface-container border border-outline-variant rounded-md overflow-hidden">
-          <div className="px-6 py-4 border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-headline text-base font-semibold text-on-surface">
-                {summaryResult.documentTitles.join(', ')}
-              </h2>
-              <p className="font-mono text-xs text-on-surface-variant tabular-nums">
-                {summaryResult.summaryType} · {summaryResult.length} ·{' '}
-                {summaryResult.pagesAnalyzed} pages analyzed · {summaryResult.generatedAt}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="h-8 px-3 rounded border border-outline-variant bg-surface text-xs font-medium text-on-surface hover:bg-moss-tint inline-flex items-center gap-1.5"
-              >
-                {copied ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'Copied' : 'Copy'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveToNotes}
-                className="h-8 px-3 rounded bg-primary text-on-primary text-xs font-medium hover:bg-primary-hover inline-flex items-center gap-1.5"
-              >
-                <NotebookPen className="w-3.5 h-3.5" />
-                <span>Save to Notes</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="p-6 flex flex-col gap-6">
-            <div className="flex flex-col gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                Overview
-              </h3>
-              <p className="text-[15px] leading-relaxed text-on-surface text-pretty">
-                {summaryResult.overview}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                Main findings
-              </h3>
-              <ul className="pl-5 list-disc flex flex-col gap-2 text-sm text-on-surface">
-                {summaryResult.mainFindings.map((finding, idx) => (
-                  <li key={idx} className="text-pretty leading-relaxed">
-                    {finding}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="p-4 rounded bg-surface border border-outline-variant flex flex-col gap-1.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                Important details
-              </h3>
-              <p className="text-sm text-on-surface text-pretty leading-relaxed">
-                {summaryResult.importantDetails}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-                Key takeaways
-              </h3>
-              <ul className="pl-5 list-disc flex flex-col gap-1.5 text-sm text-on-surface">
-                {summaryResult.keyTakeaways.map((tk, idx) => (
-                  <li key={idx}>{tk}</li>
-                ))}
-              </ul>
-            </div>
-
-            {summaryResult.references.length > 0 && (
-              <div className="pt-4 border-t border-outline-variant flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-on-surface-variant">
-                  Source references:
-                </span>
-                {summaryResult.references.map((ref, idx) => (
-                  <Link
-                    key={`${ref.documentId}-${ref.pageNumber}-${idx}`}
-                    href={`/documents/${ref.documentId}?page=${ref.pageNumber}`}
-                    className="px-2 py-0.5 rounded-sm bg-accent-tint border border-aged-brass font-mono text-[11px] text-on-surface hover:bg-moss-tint"
-                  >
-                    {ref.documentTitle} · p. {ref.pageNumber}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
+        <section className="lg:col-span-8">
+          <AiUnavailable />
         </section>
       </div>
     </AppShell>
