@@ -8,9 +8,9 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   let url = normalizedPath;
 
   if (typeof window === 'undefined') {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL;
+    const baseUrl = process.env.API_ORIGIN || process.env.NEXT_PUBLIC_API_URL;
     if (!baseUrl) {
-      throw new Error('NEXT_PUBLIC_API_URL is not configured.');
+      throw new Error('API_ORIGIN or NEXT_PUBLIC_API_URL is not configured.');
     }
     url = `${baseUrl.replace(/\/+$/, '')}${normalizedPath}`;
   }

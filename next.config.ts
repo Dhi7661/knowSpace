@@ -22,7 +22,11 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   transpilePackages: ['motion'],
   async rewrites() {
-    const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
+    const apiBase = (
+      process.env.API_ORIGIN ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      'http://localhost:4000'
+    ).replace(/\/+$/, '');
     return [
       {
         source: '/api/:path*',
