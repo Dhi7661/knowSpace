@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { Chat, Document, Message, Workspace } from '@prisma/client';
+import { Chat, Document, Message, Quiz, Workspace } from '@prisma/client';
 import { AppError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
 
@@ -10,6 +10,7 @@ declare global {
       document?: Document;
       chat?: Chat;
       message?: Message;
+      quiz?: Quiz;
     }
   }
 }
@@ -154,6 +155,44 @@ export async function requireMessageOwner(
     }
 
     req.message = message;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function requireQuizOwner(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+) {
+  const userId = req.user?.id;
+  const rawId = req.params.id;
+  const quizId = typeof rawId === 'string' ? rawId : undefined;
+
+  if (!userId) {
+    return next(new AppError(401, 'UNAUTHORIZED', 'Authentication required.'));
+  }
+
+  if (!quizId) {
+    return next(new AppError(404, 'NOT_FOUND', 'Quiz not found.'));
+  }
+
+  try {
+    const quiz = await prisma.quiz.findFirst({
+      where: {
+        id: quizId,
+        document: {
+          workspace: { userId },
+        },
+      },
+    });
+
+    if (!quiz) {
+      return next(new AppError(404, 'NOT_FOUND', 'Quiz not found.'));
+    }
+
+    req.quiz = quiz;
     return next();
   } catch (err) {
     return next(err);

@@ -11,7 +11,22 @@ export interface ChatStreamChunk {
   outputTokens?: number;
 }
 
-export interface ChatModelClient {
+export interface TextGenerationResult {
+  text: string;
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
+export interface TextGenerationClient {
+  readonly modelName: string;
+  generateText(params: {
+    systemInstruction?: string;
+    userMessage: string;
+    jsonMode?: boolean;
+  }): Promise<TextGenerationResult>;
+}
+
+export interface ChatModelClient extends TextGenerationClient {
   readonly modelName: string;
   streamAnswer(params: {
     systemInstruction: string;
@@ -29,6 +44,23 @@ export function createGeminiChatClient(config: {
 
   return {
     modelName: config.model,
+
+    async generateText({ systemInstruction, userMessage, jsonMode }) {
+      const response = await ai.models.generateContent({
+        model: config.model,
+        contents: [{ role: 'user', parts: [{ text: userMessage }] }],
+        config: {
+          ...(systemInstruction ? { systemInstruction } : {}),
+          temperature: 0.2,
+          ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
+        },
+      });
+      return {
+        text: response.text ?? '',
+        inputTokens: response.usageMetadata?.promptTokenCount,
+        outputTokens: response.usageMetadata?.candidatesTokenCount,
+      };
+    },
 
     async *streamAnswer({
       systemInstruction,

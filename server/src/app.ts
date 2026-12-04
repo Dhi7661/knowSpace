@@ -18,6 +18,10 @@ import {
   createWorkspaceDocumentsRouter,
 } from './modules/documents/routes';
 import { IngestionQueue } from './modules/ingestion/queue';
+import {
+  createDocumentToolsRouter,
+  createQuizzesRouter,
+} from './modules/tools/routes';
 import { createWorkspacesRouter } from './modules/workspaces/routes';
 
 export interface AppOptions {
@@ -44,6 +48,9 @@ const unconfiguredEmbeddings: EmbeddingClient = {
 
 const unconfiguredChatClient: ChatModelClient = {
   modelName: 'unconfigured',
+  async generateText() {
+    throw new AppError(503, 'AI_UNAVAILABLE', 'AI service is not configured.');
+  },
   async *streamAnswer() {
     throw new AppError(503, 'AI_UNAVAILABLE', 'Chat service is not configured.');
   },
@@ -108,6 +115,8 @@ export function createApp({
     })
   );
   app.use('/api/documents', createDocumentsRouter({ jwtSecret, storage, queue: ingestionQueue }));
+  app.use('/api/documents', createDocumentToolsRouter({ jwtSecret, textClient: chatClient }));
+  app.use('/api/quizzes', createQuizzesRouter(jwtSecret));
   app.use('/api/workspaces', createWorkspaceChatsRouter(jwtSecret));
   app.use(
     '/api/chats',
