@@ -145,6 +145,33 @@ describe('Documents API (integration & ownership)', () => {
     const fileRes = await agentA.get(`/api/documents/${docAId}/file`);
     expect(fileRes.status).toBe(200);
     expect(Buffer.compare(fileRes.body as Buffer, samplePdf)).toBe(0);
+
+    const chunkId = `chunk-${Date.now()}`;
+    const vecLit = `[${Array.from({ length: 768 }, (_, i) => (i === 0 ? 1 : 0)).join(',')}]`;
+    await prisma.$executeRaw`
+      INSERT INTO "DocumentChunk"
+        (id, "documentId", "chunkIndex", "pageNumber", locator, content, "tokenCount", embedding)
+      VALUES
+        (${chunkId}, ${docAId}, 0, 1, 'Page 1', 'Viewer test chunk passage content.', 8, ${vecLit}::vector)
+    `;
+
+    const chunksResA = await agentA.get(`/api/documents/${docAId}/chunks`);
+    expect(chunksResA.status).toBe(200);
+    expect(chunksResA.body.chunks).toHaveLength(1);
+    expect(chunksResA.body.chunks[0].locator).toBe('Page 1');
+
+    const oneChunkA = await agentA.get(`/api/documents/${docAId}/chunks/${chunkId}`);
+    expect(oneChunkA.status).toBe(200);
+    expect(oneChunkA.body.chunk.id).toBe(chunkId);
+
+    const missingChunkA = await agentA.get(`/api/documents/${docAId}/chunks/nonexistent-id`);
+    expect(missingChunkA.status).toBe(404);
+
+    const chunksResB = await agentB.get(`/api/documents/${docAId}/chunks`);
+    expect(chunksResB.status).toBe(404);
+
+    const oneChunkB = await agentB.get(`/api/documents/${docAId}/chunks/${chunkId}`);
+    expect(oneChunkB.status).toBe(404);
   });
 
   it('returns 404 when User B attempts any operation on User A workspace or document', async () => {

@@ -8,11 +8,13 @@ import { requireDocumentOwner, requireWorkspaceOwner } from '../../middleware/ow
 import { validateParams } from '../../middleware/validate';
 import { IngestionQueue } from '../ingestion/queue';
 import { workspaceIdParamSchema } from '../workspaces/schema';
-import { documentIdParamSchema } from './schema';
+import { documentChunkParamSchema, documentIdParamSchema } from './schema';
 import {
   deleteDocumentById,
   getDocumentById,
+  getDocumentChunkById,
   listAllUserDocuments,
+  listDocumentChunks,
   listWorkspaceDocuments,
   reprocessDocumentById,
   uploadWorkspaceDocument,
@@ -161,6 +163,39 @@ export function createDocumentsRouter({
         res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
         stream.on('error', (err) => next(err));
         stream.pipe(res);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/:id/chunks',
+    validateParams(documentIdParamSchema),
+    requireDocumentOwner,
+    async (req, res, next) => {
+      try {
+        const chunks = await listDocumentChunks(req.user!.id, req.document!.id);
+        res.status(200).json({ chunks });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/:id/chunks/:chunkId',
+    validateParams(documentChunkParamSchema),
+    requireDocumentOwner,
+    async (req, res, next) => {
+      try {
+        const chunkId = req.params.chunkId as string;
+        const chunk = await getDocumentChunkById(
+          req.user!.id,
+          req.document!.id,
+          chunkId
+        );
+        res.status(200).json({ chunk });
       } catch (err) {
         next(err);
       }

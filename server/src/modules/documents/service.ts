@@ -252,3 +252,55 @@ export async function reprocessDocumentById(
   queue?.enqueue(updated.id);
   return toDocumentDto(updated);
 }
+
+export async function listDocumentChunks(userId: string, documentId: string) {
+  return prisma.documentChunk.findMany({
+    where: {
+      documentId,
+      document: {
+        workspace: { userId },
+      },
+    },
+    orderBy: { chunkIndex: 'asc' },
+    select: {
+      id: true,
+      documentId: true,
+      chunkIndex: true,
+      pageNumber: true,
+      locator: true,
+      content: true,
+      tokenCount: true,
+    },
+  });
+}
+
+export async function getDocumentChunkById(
+  userId: string,
+  documentId: string,
+  chunkId: string
+) {
+  const chunk = await prisma.documentChunk.findFirst({
+    where: {
+      id: chunkId,
+      documentId,
+      document: {
+        workspace: { userId },
+      },
+    },
+    select: {
+      id: true,
+      documentId: true,
+      chunkIndex: true,
+      pageNumber: true,
+      locator: true,
+      content: true,
+      tokenCount: true,
+    },
+  });
+
+  if (!chunk) {
+    throw new AppError(404, 'NOT_FOUND', 'Chunk not found.');
+  }
+
+  return chunk;
+}

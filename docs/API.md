@@ -37,6 +37,7 @@ This file mirrors section 9 of the build plan. When the routes exist, the server
 | GET | `/api/documents` | none | 200 `{ documents }` | All documents owned by the caller |
 | GET | `/api/documents/:id` | none | 200 `{ document }` | Polled during processing |
 | GET | `/api/documents/:id/file` | none | Binary stream | Authenticated download |
+| GET | `/api/documents/:id/chunks` | none | 200 `{ chunks }` | Ordered chunks for the document viewer |
 | GET | `/api/documents/:id/chunks/:chunkId` | none | 200 `{ chunk }` | Text and locator for the viewer |
 | POST | `/api/documents/:id/reprocess` | none | 202 `{ document }` | Only when status is FAILED or READY |
 | DELETE | `/api/documents/:id` | none | 204 | Deletes the file and all chunks |

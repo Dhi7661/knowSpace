@@ -58,9 +58,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M7: Citations and document viewer
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Owner-scoped chunk viewer endpoints (`GET /api/documents/:id/chunks` and `GET /api/documents/:id/chunks/:chunkId`) with 404 non-owner checks and integration tests; `listDocumentChunks` / `getDocumentChunk` in `lib/api/documents.ts`; M7 Document Viewer in `app/documents/[id]/page.tsx` featuring an embedded PDF view (`#page=N`) with PDF/Text mode toggle, structured chunk/page reader for DOCX/MD/TXT, `?chunk=` deep-linking, plain warm highlight background (`#cited-chunk`) for cited passages, and click-to-open + `×` dismiss behavior for the Source Reference Card (removing sticky `defaultCitation`).
+- **Broke:** Previously `defaultCitation` kept the last-used citation card pinned permanently at the bottom of the chat even on subsequent unrelated or `NOT_FOUND` turns.
+- **Learned:** Opening the citation card only on explicit `[n]` / `Sources:` clicks (and keying chunk highlights by `documentId` + `chunkId`) keeps the chat uncluttered while letting both PDF `#page=` anchors and extracted text viewers jump cleanly to cited passages.
 
 ## M8: Summary and quiz
 
