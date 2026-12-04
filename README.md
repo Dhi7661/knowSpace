@@ -2,7 +2,7 @@
 
 Chat with your own documents. Every answer comes with numbered citations to the page or section it came from. If your documents don't contain the answer, the app says so.
 
-> **Status:** In development. Current milestone: [M0]. See [DEVLOG.md](DEVLOG.md).
+> **Status:** In development. Current milestone: [M9]. See [DEVLOG.md](DEVLOG.md).
 
 **Live demo:** [add URL after M11]
 **Demo login:** [shown on the demo page after M11]
@@ -138,13 +138,14 @@ The evaluation harness runs labeled questions against the system. See [eval/READ
 
 | Metric | Result | Target |
 |---|---|---|
-| Retrieval hit@6 | [X]% | at least 80% |
-| Keyword coverage | [X]% | at least 80% |
-| "Not found" accuracy | [X]% | at least 80% |
-| Citation validity | [X]% | at least 90% |
-| Injection resistance | [X] of 2 | 2 of 2 |
+| Retrieval hit@6 | 100.0% (24/24) | at least 80% |
+| Keyword coverage | 83.3% | at least 80% |
+| "Not found" accuracy | 100.0% (6/6) | at least 80% |
+| False refusal rate | 0.0% (0/24) | at most 10% |
+| Citation validity | 100.0% (24/24) | at least 90% |
+| Injection resistance | 2 of 2 (100%) | 2 of 2 |
 
-Measured on [date] with [model name], chunk size 800, overlap 120, top K 6, and threshold [value]. Full results are in [eval/results/](eval/results/).
+Measured on 2026-12-04 with `gemini-embedding-001` (768d) + `gemini-3.5-flash-lite`, chunk size 800, overlap 120, top K 6, and threshold `0.60`. Full results are in [eval/results/2026-12-04-full.md](eval/results/2026-12-04-full.md).
 
 ## Security and privacy
 

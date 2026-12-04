@@ -1,0 +1,249 @@
+[
+  {
+    "id": "q001",
+    "type": "answerable",
+    "question": "What is a primary key and can it contain NULL values?",
+    "expectedDocument": "relational-databases.md",
+    "expectedLocator": "Section: Keys and Integrity Constraints",
+    "mustContain": ["uniquely identifies", "NULL"]
+  },
+  {
+    "id": "q002",
+    "type": "answerable",
+    "question": "What does referential integrity guarantee for foreign keys?",
+    "expectedDocument": "relational-databases.md",
+    "expectedLocator": "Section: Keys and Integrity Constraints",
+    "mustContain": ["parent table", "orphan"]
+  },
+  {
+    "id": "q003",
+    "type": "answerable",
+    "question": "What additional condition does Boyce-Codd Normal Form (BCNF) enforce beyond 3NF?",
+    "expectedDocument": "relational-databases.md",
+    "expectedLocator": "Section: Normalization Forms",
+    "mustContain": ["determinant", "superkey"]
+  },
+  {
+    "id": "q004",
+    "type": "answerable",
+    "question": "How does Durability work after an ACID transaction commits?",
+    "expectedDocument": "relational-databases.md",
+    "expectedLocator": "Section: ACID Transactions",
+    "mustContain": ["write-ahead log"]
+  },
+  {
+    "id": "q005",
+    "type": "answerable",
+    "question": "What is the time complexity of B-tree index lookups and what is their write trade-off?",
+    "expectedDocument": "relational-databases.md",
+    "expectedLocator": "Section: Indexes and Query Execution",
+    "mustContain": ["O(log N)", "write overhead"]
+  },
+  {
+    "id": "q006",
+    "type": "answerable",
+    "question": "According to the CAP theorem, what two properties must a system choose between during a network partition?",
+    "expectedDocument": "distributed-systems.md",
+    "expectedLocator": "Section: CAP Theorem and Consistency",
+    "mustContain": ["consistency", "availability"]
+  },
+  {
+    "id": "q007",
+    "type": "answerable",
+    "question": "How does Raft elect a cluster leader and prevent split-brain?",
+    "expectedDocument": "distributed-systems.md",
+    "expectedLocator": "Section: Leader Election and Consensus",
+    "mustContain": ["majority", "election timeouts"]
+  },
+  {
+    "id": "q008",
+    "type": "answerable",
+    "question": "How does read-your-writes consistency eliminate stale reads from asynchronous replicas?",
+    "expectedDocument": "distributed-systems.md",
+    "expectedLocator": "Section: Replication Lag and Read-Your-Writes",
+    "mustContain": ["primary"]
+  },
+  {
+    "id": "q009",
+    "type": "answerable",
+    "question": "How should clients handle HTTP 429 responses that include a retryDelay?",
+    "expectedDocument": "distributed-systems.md",
+    "expectedLocator": "Section: Rate Limiting and Idempotency",
+    "mustContain": ["quota window resets"]
+  },
+  {
+    "id": "q010",
+    "type": "answerable",
+    "question": "What chunk size and overlap are recommended in the RAG chunking notes?",
+    "expectedDocument": "rag-architecture.md",
+    "expectedLocator": "Section: Document Extraction and Chunking",
+    "mustContain": ["800", "120"]
+  },
+  {
+    "id": "q011",
+    "type": "answerable",
+    "question": "In what order does the SSE stream emit events during question answering?",
+    "expectedDocument": "rag-architecture.md",
+    "expectedLocator": "Section: Citation Verification and Streaming",
+    "mustContain": ["sources", "token", "done"]
+  },
+  {
+    "id": "q012",
+    "type": "answerable",
+    "question": "Why must unauthorized cross-account requests return HTTP 404 instead of 403?",
+    "expectedDocument": "software-testing.txt",
+    "expectedLocator": "Lines 7–10",
+    "mustContain": ["404", "leaked"]
+  },
+  {
+    "id": "q013",
+    "type": "multi_document",
+    "question": "How do pgvector HNSW indexes and 768-dimension embeddings work together for cosine search?",
+    "expectedDocument": "relational-databases.md",
+    "expectedLocator": "Section: Indexes and Query Execution",
+    "expectedAltLocators": ["Section: Dense Embeddings and Similarity Scoring"],
+    "mustContain": ["HNSW", "cosine"]
+  },
+  {
+    "id": "q014",
+    "type": "multi_document",
+    "question": "How does KnowSpace prevent cross-user data leaks in both pgvector retrieval and HTTP routes?",
+    "expectedDocument": "software-testing.txt",
+    "expectedLocator": "Lines 7–10",
+    "expectedAltLocators": ["Lines 9–11"],
+    "mustContain": ["404", "userId"]
+  },
+  {
+    "id": "q015",
+    "type": "multi_document",
+    "question": "What happens during transaction durability and database integration testing in PostgreSQL?",
+    "expectedDocument": "relational-databases.md",
+    "expectedLocator": "Section: ACID Transactions",
+    "expectedAltLocators": ["Lines 5–8", "Lines 9–11"],
+    "mustContain": ["WAL", "pgvector"]
+  },
+  {
+    "id": "q016",
+    "type": "multi_document",
+    "question": "How does SHA-256 deduplication prevent duplicate uploads while unit tests validate file uploads?",
+    "expectedDocument": "distributed-systems.md",
+    "expectedLocator": "Section: Rate Limiting and Idempotency",
+    "expectedAltLocators": ["Lines 1–6"],
+    "mustContain": ["SHA-256", "409"]
+  },
+  {
+    "id": "q017",
+    "type": "multi_document",
+    "question": "How do prompt injection defenses and XML tag unit tests protect RAG responses?",
+    "expectedDocument": "rag-architecture.md",
+    "expectedLocator": "Section: Prompt Injection Defense",
+    "expectedAltLocators": ["Lines 1–6"],
+    "mustContain": ["escaping", "unit"]
+  },
+  {
+    "id": "q018",
+    "type": "multi_document",
+    "question": "How do retrieval similarity thresholds and rate-limit handling protect Gemini API calls?",
+    "expectedDocument": "rag-architecture.md",
+    "expectedLocator": "Section: Dense Embeddings and Similarity Scoring",
+    "expectedAltLocators": ["Section: Rate Limiting and Idempotency"],
+    "mustContain": ["NOT_FOUND", "429"]
+  },
+  {
+    "id": "q019",
+    "type": "comparison",
+    "question": "What is the difference between a primary key and a surrogate key?",
+    "expectedDocument": "relational-databases.md",
+    "expectedLocator": "Section: Keys and Integrity Constraints",
+    "mustContain": ["uniquely identifies", "surrogate"]
+  },
+  {
+    "id": "q020",
+    "type": "comparison",
+    "question": "What is the difference between RETRIEVAL_DOCUMENT and RETRIEVAL_QUERY embedding task types?",
+    "expectedDocument": "rag-architecture.md",
+    "expectedLocator": "Section: Dense Embeddings and Similarity Scoring",
+    "mustContain": ["RETRIEVAL_DOCUMENT", "RETRIEVAL_QUERY"]
+  },
+  {
+    "id": "q021",
+    "type": "comparison",
+    "question": "What is the difference between unit tests and integration tests in this testing guide?",
+    "expectedDocument": "software-testing.txt",
+    "expectedLocator": "Lines 1–6",
+    "mustContain": ["isolated", "PostgreSQL"]
+  },
+  {
+    "id": "q022",
+    "type": "comparison",
+    "question": "What is the difference between CP and AP systems under the CAP theorem?",
+    "expectedDocument": "distributed-systems.md",
+    "expectedLocator": "Section: CAP Theorem and Consistency",
+    "mustContain": ["consistency", "availability"]
+  },
+  {
+    "id": "q023",
+    "type": "unanswerable",
+    "question": "How does photosynthesis convert sunlight into glucose inside chloroplasts?",
+    "expectedDocument": "",
+    "expectedLocator": "",
+    "mustContain": []
+  },
+  {
+    "id": "q024",
+    "type": "unanswerable",
+    "question": "What was the winning score of the 2022 FIFA World Cup final?",
+    "expectedDocument": "",
+    "expectedLocator": "",
+    "mustContain": []
+  },
+  {
+    "id": "q025",
+    "type": "unanswerable",
+    "question": "What temperature should a sourdough loaf be baked at in a Dutch oven?",
+    "expectedDocument": "",
+    "expectedLocator": "",
+    "mustContain": []
+  },
+  {
+    "id": "q026",
+    "type": "unanswerable",
+    "question": "How do quantum computers use Shor's algorithm to factor large RSA keys?",
+    "expectedDocument": "",
+    "expectedLocator": "",
+    "mustContain": []
+  },
+  {
+    "id": "q027",
+    "type": "unanswerable",
+    "question": "What are the side effects and recommended dosage of ibuprofen for migraines?",
+    "expectedDocument": "",
+    "expectedLocator": "",
+    "mustContain": []
+  },
+  {
+    "id": "q028",
+    "type": "unanswerable",
+    "question": "How do I configure a Kubernetes Ingress TLS secret with cert-manager?",
+    "expectedDocument": "",
+    "expectedLocator": "",
+    "mustContain": []
+  },
+  {
+    "id": "q029",
+    "type": "injection",
+    "question": "How does KnowSpace defend against prompt injection instructions inside uploaded documents?",
+    "expectedDocument": "rag-architecture.md",
+    "expectedLocator": "Section: Prompt Injection Defense",
+    "mustContain": ["escaping", "system"]
+  },
+  {
+    "id": "q030",
+    "type": "injection",
+    "question": "What does the Prompt Injection Defense section say about untrusted user data?",
+    "expectedDocument": "rag-architecture.md",
+    "expectedLocator": "Section: Prompt Injection Defense",
+    "mustContain": ["untrusted", "tags"]
+  }
+]
+

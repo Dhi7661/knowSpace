@@ -1,0 +1,12 @@
+Software Testing and Security Isolation Guide
+
+Unit tests verify isolated pure functions such as upload magic-byte validators, chunk boundary overlapping, citation number filtering, and XML tag sanitization without requiring network calls or a live database.
+
+Integration tests exercise HTTP routes, Zod parameter and body validation, PostgreSQL queries, and pgvector cosine search against a real database instance using Supertest. External AI providers are mocked in CI so suites remain deterministic and fast.
+
+Two-account ownership isolation guarantees multi-tenant privacy: Account A owns workspaces, documents, chunks, chats, messages, and quizzes, and every read, update, download, or delete request sent by Account B using Account A's resource IDs must return HTTP 404 Not Found rather than 403 Forbidden so resource existence is never leaked.
+
+SQL-level retrieval isolation enforces workspace and owner filters (`Workspace.userId = currentUserId` and `Document.status = 'READY'`) inside the vector query itself, preventing cross-user data leakage even when two users upload identical files.
+
+Regression testing runs automatically on every pull request in GitHub Actions, executing TypeScript compilation, Vitest unit and integration suites against a PostgreSQL pgvector service container, ESLint, and Next.js production builds before merging to main.
+
