@@ -16,11 +16,13 @@ import {
   Minus,
   Paperclip,
   Plus,
+  RefreshCw,
   Sparkles,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { AiUnavailable } from '@/components/AiUnavailable';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
+import { DocumentStatusBadge } from '@/components/WorkspaceIcon';
 import { ChatMessage, CitationRef } from '@/lib/types';
 
 const SUGGESTED_QUESTIONS = [
@@ -43,6 +45,7 @@ function DocumentReaderInner({ id }: { id: string }) {
     createChatThread,
     appendChatMessages,
     addBookmark,
+    retryFailedDocument,
     recordQuestionAsked,
     showToast,
   } = useKnowSpace();
@@ -157,6 +160,15 @@ function DocumentReaderInner({ id }: { id: string }) {
   };
 
   const handleDownload = () => {
+    if (doc.pages.length === 0) {
+      const a = document.createElement('a');
+      a.href = `/api/documents/${encodeURIComponent(doc.id)}/file`;
+      a.download = doc.title;
+      a.click();
+      showToast(`Downloading ${doc.title}`);
+      return;
+    }
+
     const fullText = doc.pages
       .map(
         (p) =>
@@ -391,6 +403,70 @@ function DocumentReaderInner({ id }: { id: string }) {
 
             {/* Page Canvas */}
             <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex justify-center overflow-y-auto">
+              {!pageData ? (
+                <article className="bg-surface-container border border-outline-variant rounded-md p-6 sm:p-8 lg:p-10 max-w-2xl w-full flex flex-col gap-5 self-start">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                    <span className="font-mono text-[11px] text-on-surface-variant uppercase truncate">
+                      {doc.headerSubtitle}
+                    </span>
+                    <DocumentStatusBadge
+                      status={doc.status}
+                      progress={doc.progress}
+                      errorMessage={doc.errorMessage}
+                    />
+                  </div>
+
+                  <h2 className="font-headline text-xl font-semibold text-on-surface">
+                    {doc.title}
+                  </h2>
+
+                  {doc.status === 'FAILED' || doc.status === 'Failed' ? (
+                    <div className="p-4 rounded bg-error-container border border-outline-variant flex flex-col gap-3">
+                      <div className="flex items-start gap-2 text-xs text-on-error-container">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{doc.errorMessage || 'Processing failed. Click Retry to try again.'}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void retryFailedDocument(doc.id)}
+                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded bg-surface border border-outline-variant text-xs font-medium text-on-surface hover:bg-moss-tint"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Retry indexing</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : doc.status === 'QUEUED' ||
+                    doc.status === 'EXTRACTING' ||
+                    doc.status === 'EMBEDDING' ? (
+                    <p className="text-sm text-on-surface-variant">
+                      Indexing is currently in progress ({doc.status}). Status refreshes automatically.
+                    </p>
+                  ) : (
+                    <p className="text-sm text-on-surface-variant">
+                      Document indexed{doc.pageCount > 0 ? ` (${doc.pageCount} pages)` : ''}. Interactive page preview and citations will be wired in M7.
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleDownload}
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-outline-variant bg-surface text-xs font-medium text-on-surface hover:bg-moss-tint"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download original file</span>
+                    </button>
+                    <Link
+                      href="/documents"
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      Return to Document Library
+                    </Link>
+                  </div>
+                </article>
+              ) : (
               <article
                 style={{
                   fontSize: `${zoomPercent}%`,
@@ -515,6 +591,7 @@ function DocumentReaderInner({ id }: { id: string }) {
                   </div>
                 )}
               </article>
+              )}
             </div>
           </div>
         </section>
