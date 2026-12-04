@@ -1,28 +1,42 @@
 'use client';
 
-import React, { Suspense, use, useMemo, useState } from 'react';
+import React, { Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   ArrowUp,
   Bookmark,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
-  Hourglass,
+  Loader2,
   Maximize2,
   MessageSquare,
   Minus,
-  Paperclip,
+  Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Sparkles,
+  Square,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { AiUnavailable } from '@/components/AiUnavailable';
+import { ChatMessageBody } from '@/components/ChatMessageBody';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
 import { DocumentStatusBadge } from '@/components/WorkspaceIcon';
+import {
+  AnswerLength,
+  AnswerStyle,
+  sendMessageFeedback,
+  SseSourceItem,
+  streamChatMessage,
+} from '@/lib/api/chat';
 import { ChatMessage, CitationRef } from '@/lib/types';
 
 const SUGGESTED_QUESTIONS = [
@@ -41,9 +55,12 @@ function DocumentReaderInner({ id }: { id: string }) {
     documents,
     workspaces,
     chats,
-    aiSettings,
     createChatThread,
-    appendChatMessages,
+    renameChatThread,
+    deleteChatThread,
+    loadChatMessages,
+    setChatThreadMessages,
+    refreshChats,
     addBookmark,
     retryFailedDocument,
     recordQuestionAsked,
@@ -61,8 +78,8 @@ function DocumentReaderInner({ id }: { id: string }) {
   );
 
   const docChats = useMemo(
-    () => chats.filter((c) => c.documentId === doc?.id),
-    [chats, doc?.id]
+    () => chats.filter((c) => c.workspaceId === doc?.workspaceId),
+    [chats, doc?.workspaceId]
   );
 
   const defaultPage = useMemo(() => {
@@ -100,15 +117,25 @@ function DocumentReaderInner({ id }: { id: string }) {
   const setActiveChatId = (cid: string | null) =>
     setChatState({ docId: doc?.id || '', chatId: cid });
 
-  const [selectedModel, setSelectedModel] = useState<'gemini-4-hydrogen' | 'gemini-3.1-flash-lite'>(
-    aiSettings.defaultModel
-  );
-  const [scopeMode, setScopeMode] = useState<'full' | 'page'>('full');
+  const [answerStyle, setAnswerStyle] = useState<AnswerStyle>('Simple');
+  const [answerLength, setAnswerLength] = useState<AnswerLength>('Medium');
+  const [scopeMode, setScopeMode] = useState<'doc' | 'workspace'>('doc');
   const [inputText, setInputText] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [messagesError, setMessagesError] = useState<{
+    chatId: string;
+    message: string;
+  } | null>(null);
+  const [streamingContent, setStreamingContent] = useState('');
+  const [streamingSources, setStreamingSources] = useState<SseSourceItem[]>([]);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [isRenamingChat, setIsRenamingChat] = useState(false);
+  const [renameChatInput, setRenameChatInput] = useState('');
   const [errorState, setErrorState] = useState<{ message: string; lastQuestion: string } | null>(
     null
   );
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const chatBottomRef = useRef<HTMLDivElement | null>(null);
   const [citationOverride, setCitationOverride] = useState<{
     threadId: string | null;
     citation: CitationRef | null;
@@ -119,6 +146,35 @@ function DocumentReaderInner({ id }: { id: string }) {
     () => chats.find((c) => c.id === activeChatId) || null,
     [chats, activeChatId]
   );
+
+  const activeMessagesError =
+    messagesError && messagesError.chatId === activeChatId
+      ? messagesError.message
+      : null;
+  const isMessagesLoading = Boolean(
+    activeChatId && activeThread && !activeThread.loaded && !activeMessagesError
+  );
+
+  useEffect(() => {
+    if (!activeChatId) return;
+    if (activeThread?.loaded) return;
+    let cancelled = false;
+    loadChatMessages(activeChatId).catch((err) => {
+      if (!cancelled) {
+        setMessagesError({
+          chatId: activeChatId,
+          message: err instanceof Error ? err.message : 'Unable to load messages.',
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeChatId, activeThread?.loaded, loadChatMessages]);
+
+  useEffect(() => {
+    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [activeThread?.messages.length, streamingContent]);
 
   const defaultCitation = useMemo(() => {
     if (!activeThread) return null;
@@ -188,21 +244,180 @@ function DocumentReaderInner({ id }: { id: string }) {
     showToast(`Downloaded ${doc.title} excerpt`);
   };
 
-  const handleNewChat = () => {
-    const created = createChatThread(doc.id, `New chat on ${doc.title}`);
-    setActiveChatId(created.id);
-    setErrorState(null);
-    setSelectedCitation(null);
+  const handleNewChat = async () => {
+    if (!doc) return;
+    try {
+      const created = await createChatThread(doc.workspaceId);
+      setActiveChatId(created.id);
+      setIsRenamingChat(false);
+      setErrorState(null);
+      setSelectedCitation(null);
+      setStreamingContent('');
+      setStreamingSources([]);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to create chat.', 'error');
+    }
   };
 
-  const submitQuestion = async (questionText: string) => {
+  const handleRenameActiveChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeThread || !renameChatInput.trim()) return;
+    try {
+      await renameChatThread(activeThread.id, renameChatInput.trim());
+      setIsRenamingChat(false);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to rename chat.', 'error');
+    }
+  };
+
+  const handleDeleteActiveChat = async () => {
+    if (!activeThread) return;
+    try {
+      const deletingId = activeThread.id;
+      await deleteChatThread(deletingId);
+      const remaining = docChats.filter((c) => c.id !== deletingId);
+      setActiveChatId(remaining[0]?.id || null);
+      setSelectedCitation(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to delete chat.', 'error');
+    }
+  };
+
+  const handleStopGeneration = () => {
+    abortControllerRef.current?.abort();
+  };
+
+  const handleCopyMessage = async (msg: ChatMessage) => {
+    try {
+      await navigator.clipboard.writeText(msg.content);
+      setCopiedMsgId(msg.id);
+      showToast('Copied answer to clipboard');
+      window.setTimeout(() => {
+        setCopiedMsgId((curr) => (curr === msg.id ? null : curr));
+      }, 1800);
+    } catch {
+      showToast('Unable to copy text', 'error');
+    }
+  };
+
+  const handleFeedback = async (msg: ChatMessage, value: 1 | -1) => {
+    if (!activeThread) return;
+    const prevFeedback = msg.feedback ?? null;
+    setChatThreadMessages(activeThread.id, (prev) =>
+      prev.map((m) => (m.id === msg.id ? { ...m, feedback: value } : m))
+    );
+    try {
+      await sendMessageFeedback(msg.id, value);
+    } catch (err) {
+      setChatThreadMessages(activeThread.id, (prev) =>
+        prev.map((m) => (m.id === msg.id ? { ...m, feedback: prevFeedback } : m))
+      );
+      showToast(err instanceof Error ? err.message : 'Unable to save feedback.', 'error');
+    }
+  };
+
+  const submitQuestion = async (
+    questionText: string,
+    opts?: { regenerate?: boolean }
+  ) => {
+    if (!doc || isGenerating) return;
+    const isRegenerate = Boolean(opts?.regenerate);
     const trimmed = questionText.trim();
-    if (!trimmed) return;
-    setInputText('');
-    setErrorState({
-      message: 'This feature is not available yet.',
-      lastQuestion: trimmed,
-    });
+    if (!isRegenerate && !trimmed) return;
+
+    setErrorState(null);
+    if (!isRegenerate) {
+      setInputText('');
+    }
+    setIsGenerating(true);
+    setStreamingContent('');
+    setStreamingSources([]);
+
+    let targetChatId = activeChatId;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    try {
+      const wasEmpty = !activeThread || activeThread.messages.length === 0;
+      if (!targetChatId) {
+        const created = await createChatThread(doc.workspaceId);
+        targetChatId = created.id;
+        setActiveChatId(created.id);
+      }
+
+      if (!isRegenerate) {
+        const optimisticUserMsg: ChatMessage = {
+          id: `temp-user-${Date.now()}`,
+          role: 'user',
+          timestamp: 'Just now',
+          content: trimmed,
+          status: 'COMPLETE',
+        };
+        setChatThreadMessages(
+          targetChatId,
+          (prev) => [...prev, optimisticUserMsg],
+          wasEmpty && activeThread?.title === 'New chat'
+            ? trimmed.slice(0, 60)
+            : undefined
+        );
+      }
+
+      let streamError: string | null = null;
+      await streamChatMessage({
+        chatId: targetChatId,
+        ...(isRegenerate ? { regenerate: true } : { content: trimmed }),
+        style: answerStyle,
+        length: answerLength,
+        documentIds: scopeMode === 'doc' ? [doc.id] : undefined,
+        signal: controller.signal,
+        onSources: (sources) => {
+          setStreamingSources(sources);
+        },
+        onToken: (delta) => {
+          setStreamingContent((prev) => prev + delta);
+        },
+        onError: (errPayload) => {
+          streamError = errPayload.message || 'The AI service is busy. Please try again.';
+        },
+      });
+
+      if (streamError) {
+        setErrorState({
+          message: streamError,
+          lastQuestion: trimmed,
+        });
+      } else {
+        if (!isRegenerate) {
+          recordQuestionAsked(doc.title, doc.id);
+        }
+        await loadChatMessages(targetChatId);
+        if (wasEmpty) {
+          void refreshChats();
+        }
+      }
+    } catch (err) {
+      const isAbort =
+        controller.signal.aborted ||
+        (err instanceof Error && err.name === 'AbortError');
+      if (isAbort && targetChatId) {
+        await new Promise((r) => setTimeout(r, 150));
+        await loadChatMessages(targetChatId).catch(() => undefined);
+      } else {
+        const msg =
+          err instanceof Error ? err.message : 'Failed to stream answer. Please try again.';
+        setErrorState({
+          message: msg,
+          lastQuestion: trimmed,
+        });
+        if (targetChatId) {
+          await loadChatMessages(targetChatId).catch(() => undefined);
+        }
+      }
+    } finally {
+      abortControllerRef.current = null;
+      setIsGenerating(false);
+      setStreamingContent('');
+    }
   };
 
   return (
@@ -634,41 +849,347 @@ function DocumentReaderInner({ id }: { id: string }) {
           aria-label="AI assistant"
           className={`${
             mobilePanel === 'chat' ? 'flex' : 'hidden lg:flex'
-          } w-full lg:w-[400px] shrink-0 bg-surface-container border-l border-outline-variant flex-col justify-between`}
+          } w-full lg:w-[400px] shrink-0 bg-surface-container border-l border-outline-variant flex-col justify-between max-h-[calc(100vh-3.5rem)] lg:sticky lg:top-14`}
         >
           <div className="flex flex-col flex-1 min-h-0">
             {/* Assistant Header */}
-            <div className="px-4 py-3 border-b border-outline-variant flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <h2 className="font-headline text-sm font-semibold text-on-surface whitespace-nowrap">
-                  AI assistant
-                </h2>
-                <select
-                  aria-label="AI model"
-                  value={selectedModel}
-                  onChange={(e) =>
-                    setSelectedModel(
-                      e.target.value as 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite'
-                    )
-                  }
-                  className="h-7 pl-2 pr-6 rounded bg-surface border border-outline-variant font-mono text-[11px] text-on-surface focus:outline-none focus:border-secondary"
-                >
-                  <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
-                  <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite</option>
-                </select>
+            <div className="px-4 py-2.5 border-b border-outline-variant flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <h2 className="font-headline text-sm font-semibold text-on-surface whitespace-nowrap">
+                    AI assistant
+                  </h2>
+                  {docChats.length > 0 && !isRenamingChat && (
+                    <select
+                      aria-label="Active conversation"
+                      value={activeChatId || ''}
+                      onChange={(e) => {
+                        setActiveChatId(e.target.value || null);
+                        setErrorState(null);
+                        setSelectedCitation(null);
+                      }}
+                      className="h-7 max-w-[170px] px-2 rounded bg-surface border border-outline-variant text-[11px] text-on-surface truncate focus:outline-none focus:border-secondary"
+                    >
+                      {docChats.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.title}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  {activeThread && !isRenamingChat && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Rename chat"
+                        title="Rename chat"
+                        onClick={() => {
+                          setRenameChatInput(activeThread.title);
+                          setIsRenamingChat(true);
+                        }}
+                        className="w-7 h-7 rounded border border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface hover:bg-moss-tint flex items-center justify-center"
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Delete chat"
+                        title="Delete chat"
+                        onClick={() => void handleDeleteActiveChat()}
+                        className="w-7 h-7 rounded border border-outline-variant bg-surface text-on-surface-variant hover:text-error hover:bg-error-container flex items-center justify-center"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isGenerating}
+                    onClick={() => void handleNewChat()}
+                    className="h-7 px-2.5 rounded border border-outline-variant bg-surface text-on-surface text-xs font-medium hover:bg-moss-tint whitespace-nowrap disabled:opacity-50"
+                  >
+                    New chat
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={handleNewChat}
-                className="h-7 px-2.5 rounded border border-outline-variant bg-surface text-on-surface text-xs font-medium hover:bg-moss-tint whitespace-nowrap shrink-0"
-              >
-                New chat
-              </button>
+
+              {isRenamingChat && activeThread && (
+                <form onSubmit={handleRenameActiveChat} className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={renameChatInput}
+                    onChange={(e) => setRenameChatInput(e.target.value)}
+                    className="h-7 px-2 rounded bg-surface border border-secondary text-xs text-on-surface flex-1 min-w-0"
+                  />
+                  <button
+                    type="submit"
+                    className="h-7 px-2.5 rounded bg-primary text-on-primary text-[11px] font-medium"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsRenamingChat(false)}
+                    className="h-7 px-2 rounded border border-outline-variant text-[11px] text-on-surface-variant"
+                  >
+                    Cancel
+                  </button>
+                </form>
+              )}
+
+              {/* Style & Length Selectors */}
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+                  <span>Style</span>
+                  <select
+                    aria-label="Answer style"
+                    value={answerStyle}
+                    onChange={(e) => setAnswerStyle(e.target.value as AnswerStyle)}
+                    className="h-6 px-1.5 rounded bg-surface border border-outline-variant text-[11px] text-on-surface"
+                  >
+                    <option value="Simple">Simple</option>
+                    <option value="Bullets">Bullets</option>
+                    <option value="Exam-ready">Exam-ready</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+                  <span>Length</span>
+                  <select
+                    aria-label="Answer length"
+                    value={answerLength}
+                    onChange={(e) => setAnswerLength(e.target.value as AnswerLength)}
+                    className="h-6 px-1.5 rounded bg-surface border border-outline-variant text-[11px] text-on-surface"
+                  >
+                    <option value="Short">Short</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Detailed">Detailed</option>
+                  </select>
+                </label>
+              </div>
             </div>
 
             {/* Chat Messages Body */}
-            <div className="p-4 flex flex-col gap-4 flex-1 overflow-y-auto">
-              <AiUnavailable />
+            <div className="p-4 flex flex-col gap-3 flex-1 overflow-y-auto">
+              {isMessagesLoading ? (
+                <div className="flex items-center gap-2 text-xs text-on-surface-variant py-6 justify-center">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Loading conversation...</span>
+                </div>
+              ) : activeMessagesError ? (
+                <div className="p-3 rounded bg-error-container text-xs text-on-error-container">
+                  {activeMessagesError}
+                </div>
+              ) : !activeThread || (activeThread.messages.length === 0 && !isGenerating) ? (
+                <div className="p-4 rounded bg-surface border border-outline-variant flex flex-col gap-1.5">
+                  <p className="text-xs font-medium text-on-surface">
+                    Ask a question about {scopeMode === 'doc' ? doc.title : 'this workspace'}
+                  </p>
+                  <p className="text-[11px] text-on-surface-variant">
+                    Answers are grounded in your indexed documents with clickable numbered citations.
+                  </p>
+                </div>
+              ) : null}
+
+              {activeThread?.messages.map((msg, idx) => {
+                const isLastAssistant =
+                  msg.role === 'assistant' &&
+                  idx === activeThread.messages.length - 1;
+
+                if (msg.role === 'user') {
+                  return (
+                    <div
+                      key={msg.id}
+                      className="self-end max-w-[88%] px-3 py-2 rounded-md bg-moss-selected border border-outline-variant text-[13px] text-on-surface"
+                    >
+                      {msg.content}
+                    </div>
+                  );
+                }
+
+                if (msg.status === 'ERROR') {
+                  return (
+                    <div
+                      key={msg.id}
+                      className="p-3 rounded bg-error-container text-xs text-on-error-container"
+                    >
+                      The AI service was unavailable for this turn. Try regenerating below.
+                    </div>
+                  );
+                }
+
+                if (msg.isNotFound) {
+                  return (
+                    <div
+                      key={msg.id}
+                      className="p-3 rounded bg-surface border border-outline-variant text-xs text-on-surface-variant"
+                    >
+                      {msg.content}
+                    </div>
+                  );
+                }
+
+                const msgSources = msg.citations ?? [];
+                const validSourceNos = new Set(
+                  msgSources
+                    .map((c) => Number.parseInt(c.sourceLabel, 10))
+                    .filter((n) => Number.isFinite(n))
+                );
+
+                return (
+                  <div
+                    key={msg.id}
+                    className="p-3 rounded-md bg-surface border border-outline-variant flex flex-col gap-2"
+                  >
+                    <ChatMessageBody
+                      content={msg.content || (msg.status === 'STOPPED' ? '_Stopped before any tokens arrived._' : '')}
+                      validSourceNos={validSourceNos}
+                      onCitationClick={(sourceNo) => {
+                        const found = msgSources.find(
+                          (c) => Number.parseInt(c.sourceLabel, 10) === sourceNo
+                        );
+                        if (found) handleCitationClick(found);
+                      }}
+                    />
+
+                    {msg.status === 'STOPPED' && (
+                      <span className="inline-flex self-start px-1.5 py-0.5 rounded bg-surface-container-high font-mono text-[10px] text-on-surface-variant">
+                        Stopped early
+                      </span>
+                    )}
+
+                    {msgSources.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-outline-variant/60">
+                        <span className="text-[10px] font-medium text-on-surface-variant uppercase mr-1">
+                          Sources:
+                        </span>
+                        {msgSources.map((cit) => (
+                          <button
+                            key={cit.chunkId || cit.sourceLabel}
+                            type="button"
+                            onClick={() => handleCitationClick(cit)}
+                            className={`px-1.5 py-0.5 rounded font-mono text-[10px] border transition-colors ${
+                              selectedCitation?.chunkId && selectedCitation.chunkId === cit.chunkId
+                                ? 'bg-accent-tint border-aged-brass text-on-surface font-semibold'
+                                : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface'
+                            }`}
+                          >
+                            [{cit.sourceLabel}] {cit.locator || `Page ${cit.pageNumber}`}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-outline-variant/60">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyMessage(msg)}
+                          aria-label="Copy answer"
+                          title="Copy answer"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-on-surface-variant hover:text-on-surface hover:bg-moss-tint"
+                        >
+                          {copiedMsgId === msg.id ? (
+                            <Check className="w-3 h-3 text-success" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                          <span>{copiedMsgId === msg.id ? 'Copied' : 'Copy'}</span>
+                        </button>
+                        {isLastAssistant && (
+                          <button
+                            type="button"
+                            disabled={isGenerating}
+                            onClick={() => void submitQuestion('', { regenerate: true })}
+                            aria-label="Regenerate answer"
+                            title="Regenerate answer"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-on-surface-variant hover:text-on-surface hover:bg-moss-tint disabled:opacity-50"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Regenerate</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleFeedback(msg, 1)}
+                          aria-label="Helpful answer"
+                          title="Helpful"
+                          className={`p-1 rounded transition-colors ${
+                            msg.feedback === 1
+                              ? 'bg-moss-selected text-primary'
+                              : 'text-on-surface-variant hover:text-on-surface hover:bg-moss-tint'
+                          }`}
+                        >
+                          <ThumbsUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleFeedback(msg, -1)}
+                          aria-label="Unhelpful answer"
+                          title="Not helpful"
+                          className={`p-1 rounded transition-colors ${
+                            msg.feedback === -1
+                              ? 'bg-error-container text-error'
+                              : 'text-on-surface-variant hover:text-on-surface hover:bg-moss-tint'
+                          }`}
+                        >
+                          <ThumbsDown className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {isGenerating && (
+                <div className="p-3 rounded-md bg-surface border border-secondary/60 flex flex-col gap-2">
+                  {streamingContent ? (
+                    <ChatMessageBody
+                      content={streamingContent}
+                      validSourceNos={new Set(streamingSources.map((s) => s.index))}
+                      onCitationClick={(sourceNo) => {
+                        const found = streamingSources.find((s) => s.index === sourceNo);
+                        if (found) {
+                          handleCitationClick({
+                            sourceLabel: String(found.index),
+                            documentId: found.documentId,
+                            documentTitle: found.fileName,
+                            pageNumber: found.pageNumber ?? 1,
+                            quote: found.excerpt,
+                            chunkId: found.chunkId,
+                            locator: found.locator,
+                          });
+                        }
+                      }}
+                    />
+                  ) : (
+                    <div className="flex items-center gap-2 text-xs text-on-surface-variant">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Searching documents and generating answer...</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {errorState && (
+                <div className="p-3 rounded bg-error-container text-xs text-on-error-container flex items-center justify-between gap-2">
+                  <span>{errorState.message}</span>
+                  {errorState.lastQuestion && (
+                    <button
+                      type="button"
+                      onClick={() => void submitQuestion(errorState.lastQuestion)}
+                      className="px-2 py-1 rounded bg-surface border border-outline-variant text-[11px] font-medium text-on-surface shrink-0"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Selected Source Reference Card */}
               {selectedCitation && (
@@ -678,26 +1199,35 @@ function DocumentReaderInner({ id }: { id: string }) {
                       {selectedCitation.documentTitle}
                     </span>
                     <span className="font-mono text-[11px] text-on-surface shrink-0 tabular-nums">
-                      [{selectedCitation.sourceLabel}] · Page {selectedCitation.pageNumber}
+                      [{selectedCitation.sourceLabel}] · {selectedCitation.locator || `Page ${selectedCitation.pageNumber}`}
                     </span>
                   </div>
                   <p className="text-xs text-on-surface-variant text-pretty">
                     “{selectedCitation.quote}”
                   </p>
                   <div className="flex items-center justify-between pt-1">
-                    <button
-                      type="button"
-                      onClick={() => handleCitationClick(selectedCitation)}
-                      className="text-[11px] font-medium text-primary hover:underline"
-                    >
-                      Jump to page {selectedCitation.pageNumber}
-                    </button>
+                    {selectedCitation.documentId === doc.id && doc.pages.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => handleCitationClick(selectedCitation)}
+                        className="text-[11px] font-medium text-primary hover:underline"
+                      >
+                        Jump to page {selectedCitation.pageNumber}
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/documents/${selectedCitation.documentId}?page=${selectedCitation.pageNumber}`}
+                        className="text-[11px] font-medium text-primary hover:underline"
+                      >
+                        Open {selectedCitation.documentTitle}
+                      </Link>
+                    )}
                     <button
                       type="button"
                       onClick={() =>
                         addBookmark({
-                          documentId: doc.id,
-                          documentTitle: doc.title,
+                          documentId: selectedCitation.documentId,
+                          documentTitle: selectedCitation.documentTitle,
                           pageNumber: selectedCitation.pageNumber,
                           excerpt: selectedCitation.quote,
                         })
@@ -710,19 +1240,21 @@ function DocumentReaderInner({ id }: { id: string }) {
                   </div>
                 </div>
               )}
+
+              <div ref={chatBottomRef} />
             </div>
           </div>
 
           {/* Suggested Questions + Composer */}
           <div className="border-t border-outline-variant flex flex-col">
-            <div className="px-4 py-2.5 bg-surface-container-high border-b border-outline-variant flex flex-wrap gap-1.5">
+            <div className="px-4 py-2 bg-surface-container-high border-b border-outline-variant flex flex-wrap gap-1.5">
               {SUGGESTED_QUESTIONS.map((q) => (
                 <button
                   key={q}
                   type="button"
                   disabled={isGenerating}
-                  onClick={() => submitQuestion(q)}
-                  className="px-2.5 py-1 rounded-sm bg-surface-container border border-outline-variant text-[11px] font-medium text-on-surface hover:bg-moss-tint text-left disabled:opacity-50"
+                  onClick={() => void submitQuestion(q)}
+                  className="px-2 py-1 rounded-sm bg-surface-container border border-outline-variant text-[11px] font-medium text-on-surface hover:bg-moss-tint text-left disabled:opacity-50"
                 >
                   {q}
                 </button>
@@ -732,7 +1264,7 @@ function DocumentReaderInner({ id }: { id: string }) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                submitQuestion(inputText);
+                void submitQuestion(inputText);
               }}
               className="p-3 flex flex-col gap-2 bg-surface-container"
             >
@@ -747,23 +1279,27 @@ function DocumentReaderInner({ id }: { id: string }) {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
-                    submitQuestion(inputText);
+                    void submitQuestion(inputText);
                   }
                 }}
-                placeholder="Ask a question about this document..."
+                placeholder={
+                  scopeMode === 'doc'
+                    ? 'Ask a question about this document...'
+                    : 'Ask across all ready documents in this workspace...'
+                }
                 className="w-full px-3 py-2 rounded bg-surface border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container focus:border-secondary resize-none"
               />
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() =>
-                    setScopeMode((prev) => (prev === 'full' ? 'page' : 'full'))
+                    setScopeMode((prev) => (prev === 'doc' ? 'workspace' : 'doc'))
                   }
                   className="inline-flex items-center gap-1.5 px-2 py-1 rounded text-on-surface-variant hover:bg-moss-tint text-xs font-medium"
                 >
-                  <Paperclip className="w-3.5 h-3.5" />
+                  <MessageSquare className="w-3.5 h-3.5" />
                   <span>
-                    {scopeMode === 'full' ? 'Full document' : `Page ${currentPage} only`}
+                    {scopeMode === 'doc' ? 'This document' : 'All workspace docs'}
                   </span>
                 </button>
                 <div className="flex items-center gap-2">
@@ -774,14 +1310,25 @@ function DocumentReaderInner({ id }: { id: string }) {
                     <Sparkles className="w-3.5 h-3.5 text-primary" />
                     <span className="hidden sm:inline">Summarize</span>
                   </Link>
-                  <button
-                    type="submit"
-                    disabled={!inputText.trim() || isGenerating}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-primary text-on-primary text-xs font-medium hover:bg-primary-hover disabled:opacity-50"
-                  >
-                    <span>Send</span>
-                    <ArrowUp className="w-3.5 h-3.5" />
-                  </button>
+                  {isGenerating ? (
+                    <button
+                      type="button"
+                      onClick={handleStopGeneration}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-error text-white text-xs font-medium hover:opacity-90"
+                    >
+                      <Square className="w-3 h-3 fill-current" />
+                      <span>Stop</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={!inputText.trim()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-primary text-on-primary text-xs font-medium hover:bg-primary-hover disabled:opacity-50"
+                    >
+                      <span>Send</span>
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             </form>

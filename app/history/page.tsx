@@ -24,11 +24,14 @@ export default function ChatHistoryPage() {
   const router = useRouter();
   const {
     chats,
+    chatsLoading,
+    chatsError,
     workspaces,
     documents,
     createChatThread,
     renameChatThread,
     deleteChatThread,
+    showToast,
   } = useKnowSpace();
 
   const [query, setQuery] = useState('');
@@ -50,12 +53,23 @@ export default function ChatHistoryPage() {
     });
   }, [chats, query, workspaceFilter, documents]);
 
-  const handleNewChat = () => {
+  const handleNewChat = async () => {
     const firstDoc =
       documents.find((d) => d.status === 'READY' || d.status === 'Indexed') || documents[0];
-    if (!firstDoc) return;
-    const thread = createChatThread(firstDoc.id, `New conversation on ${firstDoc.title}`);
-    router.push(`/documents/${firstDoc.id}?chatId=${thread.id}`);
+    const targetWorkspaceId = firstDoc?.workspaceId || workspaces[0]?.id;
+    if (!targetWorkspaceId) {
+      showToast('Create a workspace first to start a chat.', 'info');
+      return;
+    }
+    try {
+      const thread = await createChatThread(firstDoc?.id || targetWorkspaceId);
+      const targetDocId = thread.documentId || firstDoc?.id;
+      if (targetDocId) {
+        router.push(`/documents/${targetDocId}?chatId=${thread.id}`);
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to create chat.', 'error');
+    }
   };
 
   return (
@@ -106,7 +120,17 @@ export default function ChatHistoryPage() {
         </select>
       </section>
 
-      {filteredChats.length === 0 ? (
+      {chatsError && (
+        <div className="p-3 rounded bg-error-container text-xs text-on-error-container">
+          {chatsError}
+        </div>
+      )}
+
+      {chatsLoading && chats.length === 0 ? (
+        <section className="bg-surface-container border border-outline-variant rounded-md p-10 text-center text-sm text-on-surface-variant">
+          Loading conversations...
+        </section>
+      ) : filteredChats.length === 0 ? (
         <section className="bg-surface-container border border-outline-variant rounded-md p-10 text-center flex flex-col items-center gap-3">
           <MessageSquare className="w-6 h-6 text-on-surface-variant" />
           <h2 className="font-headline text-base font-semibold text-on-surface">
@@ -151,10 +175,17 @@ export default function ChatHistoryPage() {
                           <div className="min-w-0 flex-1">
                             {isRenaming ? (
                               <form
-                                onSubmit={(e) => {
+                                onSubmit={async (e) => {
                                   e.preventDefault();
-                                  renameChatThread(chat.id, renameValue);
-                                  setRenamingId(null);
+                                  try {
+                                    await renameChatThread(chat.id, renameValue);
+                                    setRenamingId(null);
+                                  } catch (err) {
+                                    showToast(
+                                      err instanceof Error ? err.message : 'Unable to rename chat.',
+                                      'error'
+                                    );
+                                  }
                                 }}
                                 className="flex items-center gap-2"
                               >
@@ -181,7 +212,7 @@ export default function ChatHistoryPage() {
                               </Link>
                             )}
                             <p className="text-xs text-on-surface-variant truncate mt-0.5">
-                              {wsName} · {chat.documentCountLabel || docTitle}
+                              {wsName} · {chat.messageCount ?? chat.messages.length} messages
                             </p>
                           </div>
                         </div>
@@ -191,7 +222,7 @@ export default function ChatHistoryPage() {
                             {chat.timeLabel}
                           </span>
                           <Link
-                            href={`/documents/${chat.documentId}?chatId=${chat.id}`}
+                            href={chat.documentId ? `/documents/${chat.documentId}?chatId=${chat.id}` : '/documents'}
                             className="h-7 px-2.5 rounded border border-outline-variant bg-surface text-xs font-medium text-on-surface hover:bg-surface-container inline-flex items-center"
                           >
                             Open
@@ -230,9 +261,16 @@ export default function ChatHistoryPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  deleteChatThread(chat.id);
+                                onClick={async () => {
                                   setMenuOpenId(null);
+                                  try {
+                                    await deleteChatThread(chat.id);
+                                  } catch (err) {
+                                    showToast(
+                                      err instanceof Error ? err.message : 'Unable to delete chat.',
+                                      'error'
+                                    );
+                                  }
                                 }}
                                 className="px-2.5 py-1.5 rounded text-xs text-error hover:bg-error-container text-left flex items-center gap-1.5"
                               >

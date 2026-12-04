@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   AccountSettings,
   ActivityItem,
@@ -23,7 +23,6 @@ import {
   INITIAL_ACTIVITIES,
   INITIAL_AI_SETTINGS,
   INITIAL_BOOKMARKS,
-  INITIAL_CHATS,
   INITIAL_COMPARISON,
   INITIAL_FLASHCARD_DECKS,
   INITIAL_NOTES,
@@ -32,6 +31,15 @@ import {
   INITIAL_TOOL_OUTPUTS,
   INITIAL_USAGE,
 } from '@/lib/seed-data';
+import {
+  ApiChat,
+  ApiChatMessage,
+  createWorkspaceChat as createWorkspaceChatApi,
+  deleteChat as deleteChatApi,
+  listChatMessages as listChatMessagesApi,
+  listWorkspaceChats as listWorkspaceChatsApi,
+  renameChat as renameChatApi,
+} from '@/lib/api/chat';
 import {
   ApiDocument,
   deleteDocument as deleteDocumentApi,
@@ -51,7 +59,6 @@ import { useAuth } from './AuthProvider';
 const STORAGE_KEY = 'knowspace_state_v1';
 
 interface LocalPersistedState {
-  chats: ChatThread[];
   notes: NoteItem[];
   bookmarks: BookmarkCitation[];
   summaryResult: SummaryResult;
@@ -68,6 +75,7 @@ interface LocalPersistedState {
 interface PersistedState extends LocalPersistedState {
   workspaces: Workspace[];
   documents: DocumentItem[];
+  chats: ChatThread[];
 }
 
 interface ToastState {
@@ -84,6 +92,15 @@ interface KnowSpaceContextValue extends PersistedState {
   documentsLoading: boolean;
   documentsError: string | null;
   refreshDocuments: () => Promise<void>;
+  chatsLoading: boolean;
+  chatsError: string | null;
+  refreshChats: () => Promise<void>;
+  loadChatMessages: (chatId: string) => Promise<ChatMessage[]>;
+  setChatThreadMessages: (
+    chatId: string,
+    updater: (prev: ChatMessage[]) => ChatMessage[],
+    nextTitle?: string
+  ) => void;
   toast: ToastState | null;
   dismissToast: () => void;
   showToast: (message: string, variant?: 'success' | 'error' | 'info') => void;
@@ -126,14 +143,9 @@ interface KnowSpaceContextValue extends PersistedState {
   deleteDocument: (docId: string) => Promise<void>;
 
   // Chat actions
-  createChatThread: (documentId: string, title?: string) => ChatThread;
-  appendChatMessages: (
-    threadId: string,
-    userMessage: ChatMessage,
-    assistantMessage: ChatMessage
-  ) => void;
-  renameChatThread: (threadId: string, title: string) => void;
-  deleteChatThread: (threadId: string) => void;
+  createChatThread: (workspaceIdOrDocId: string, title?: string) => Promise<ChatThread>;
+  renameChatThread: (threadId: string, title: string) => Promise<void>;
+  deleteChatThread: (threadId: string) => Promise<void>;
 
   // Notes & Bookmarks
   createNote: (partial?: Partial<NoteItem>) => NoteItem;
@@ -173,7 +185,6 @@ interface KnowSpaceContextValue extends PersistedState {
 }
 
 const DEFAULT_PERSISTED_STATE: LocalPersistedState = {
-  chats: INITIAL_CHATS,
   notes: INITIAL_NOTES,
   bookmarks: INITIAL_BOOKMARKS,
   summaryResult: INITIAL_SUMMARY,
@@ -186,6 +197,63 @@ const DEFAULT_PERSISTED_STATE: LocalPersistedState = {
   accountSettings: INITIAL_ACCOUNT_SETTINGS,
   usage: INITIAL_USAGE,
 };
+
+const NOT_FOUND_ANSWER = "I couldn't find this in the documents in this workspace.";
+
+function toDateGroup(iso: string): ChatThread['dateGroup'] {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Today';
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startTarget = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const diffDays = Math.round((startToday - startTarget) / 86_400_000);
+  if (diffDays <= 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  return 'Earlier this week';
+}
+
+function formatChatTimeLabel(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Just now';
+  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+export function mapApiChatMessage(msg: ApiChatMessage): ChatMessage {
+  return {
+    id: msg.id,
+    role: msg.role === 'USER' ? 'user' : 'assistant',
+    timestamp: formatChatTimeLabel(msg.createdAt),
+    content: msg.content,
+    status: msg.status,
+    feedback:
+      msg.feedback === 1 || msg.feedback === -1 ? msg.feedback : null,
+    isNotFound: msg.role === 'ASSISTANT' && msg.content === NOT_FOUND_ANSWER,
+    citations: msg.citations.map((c) => ({
+      sourceLabel: String(c.sourceNo),
+      documentId: c.documentId,
+      documentTitle: c.fileName,
+      pageNumber: c.pageNumber ?? 1,
+      quote: c.quotedText,
+      chunkId: c.chunkId,
+      locator: c.locator,
+    })),
+  };
+}
+
+function mapApiChat(chat: ApiChat, existing?: ChatThread): ChatThread {
+  return {
+    id: chat.id,
+    title: chat.title,
+    workspaceId: chat.workspaceId,
+    documentId: existing?.documentId ?? '',
+    dateGroup: toDateGroup(chat.updatedAt),
+    timeLabel: formatChatTimeLabel(chat.updatedAt),
+    messageCount: chat._count?.messages ?? existing?.messageCount ?? 0,
+    updatedAt: chat.updatedAt,
+    loaded: existing?.loaded ?? false,
+    messages: existing?.messages ?? [],
+  };
+}
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -256,6 +324,9 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [documentsError, setDocumentsError] = useState<string | null>(null);
+  const [chats, setChats] = useState<ChatThread[]>([]);
+  const [chatsLoading, setChatsLoading] = useState(false);
+  const [chatsError, setChatsError] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -304,14 +375,103 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
+  const refreshChatsForWorkspaces = useCallback(
+    async (wsList: Workspace[]) => {
+      if (!user) {
+        setChats([]);
+        setChatsError(null);
+        return;
+      }
+      if (wsList.length === 0) {
+        setChats([]);
+        setChatsError(null);
+        return;
+      }
+      setChatsLoading(true);
+      setChatsError(null);
+      try {
+        const results = await Promise.all(
+          wsList.map((ws) => listWorkspaceChatsApi(ws.id))
+        );
+        const flatChats = results.flatMap((r) => r.chats);
+        flatChats.sort(
+          (a, b) =>
+            new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        );
+        setChats((prev) => {
+          const prevMap = new Map(prev.map((c) => [c.id, c]));
+          return flatChats.map((c) => mapApiChat(c, prevMap.get(c.id)));
+        });
+      } catch (err) {
+        setChatsError(
+          err instanceof Error ? err.message : 'Unable to load chats.'
+        );
+      } finally {
+        setChatsLoading(false);
+      }
+    },
+    [user]
+  );
+
+  const refreshChats = useCallback(async () => {
+    await refreshChatsForWorkspaces(workspaces);
+  }, [refreshChatsForWorkspaces, workspaces]);
+
+  const loadChatMessages = useCallback(async (chatId: string): Promise<ChatMessage[]> => {
+    const data = await listChatMessagesApi(chatId);
+    const mapped = data.messages.map(mapApiChatMessage);
+    setChats((prev) =>
+      prev.map((thread) =>
+        thread.id === chatId
+          ? {
+              ...thread,
+              loaded: true,
+              messageCount: mapped.length,
+              messages: mapped,
+            }
+          : thread
+      )
+    );
+    return mapped;
+  }, []);
+
+  const setChatThreadMessages = useCallback(
+    (
+      chatId: string,
+      updater: (prev: ChatMessage[]) => ChatMessage[],
+      nextTitle?: string
+    ) => {
+      const nowIso = new Date().toISOString();
+      setChats((prev) =>
+        prev.map((thread) => {
+          if (thread.id !== chatId) return thread;
+          const nextMessages = updater(thread.messages);
+          return {
+            ...thread,
+            title: nextTitle ?? thread.title,
+            dateGroup: 'Today',
+            timeLabel: formatChatTimeLabel(nowIso),
+            updatedAt: nowIso,
+            messageCount: nextMessages.length,
+            loaded: true,
+            messages: nextMessages,
+          };
+        })
+      );
+    },
+    []
+  );
+
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
     listWorkspaces()
       .then((data) => {
         if (!cancelled) {
-          setWorkspaces(data.workspaces.map(mapApiWorkspace));
+          const mappedWs = data.workspaces.map(mapApiWorkspace);
+          setWorkspaces(mappedWs);
           setWorkspacesError(null);
+          void refreshChatsForWorkspaces(mappedWs);
         }
       })
       .catch((err) => {
@@ -344,7 +504,7 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, refreshChatsForWorkspaces]);
 
   // Poll every 3 seconds while any document is QUEUED, EXTRACTING, or EMBEDDING
   const hasPendingDocs = documents.some(
@@ -369,9 +529,15 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<PersistedState>;
-          const { workspaces: _ignoredWs, documents: _ignoredDocs, ...rest } = parsed;
+          const {
+            workspaces: _ignoredWs,
+            documents: _ignoredDocs,
+            chats: _ignoredChats,
+            ...rest
+          } = parsed;
           void _ignoredWs;
           void _ignoredDocs;
+          void _ignoredChats;
           setState((prev) => ({
             ...prev,
             ...rest,
@@ -622,69 +788,63 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const createChatThread = useCallback(
-    (documentId: string, title?: string): ChatThread => {
-      const doc =
-        documents.find((d) => d.id === documentId) || documents[0];
-      const newThread: ChatThread = {
-        id: `chat-${Date.now()}`,
-        title: title?.trim() || `Discussion on ${doc?.title || 'Document'}`,
-        workspaceId: doc?.workspaceId || workspaces[0]?.id || '',
-        documentId: doc?.id || documentId,
-        dateGroup: 'Today',
-        timeLabel: 'Just now',
-        messages: [],
+    async (workspaceIdOrDocId: string, title?: string): Promise<ChatThread> => {
+      const doc = documents.find((d) => d.id === workspaceIdOrDocId);
+      const workspaceId = doc?.workspaceId || workspaceIdOrDocId || workspaces[0]?.id;
+      if (!workspaceId) {
+        throw new Error('No workspace available for chat.');
+      }
+      const data = await createWorkspaceChatApi(workspaceId, title?.trim() || undefined);
+      const mapped: ChatThread = {
+        ...mapApiChat(data.chat),
+        documentId: doc?.id || documents.find((d) => d.workspaceId === workspaceId)?.id || '',
+        loaded: true,
       };
-      setState((prev) => ({
-        ...prev,
-        chats: [newThread, ...prev.chats],
-      }));
-      return newThread;
+      setChats((prev) => [mapped, ...prev]);
+      setWorkspaces((prev) =>
+        prev.map((ws) =>
+          ws.id === workspaceId
+            ? { ...ws, chatCount: (ws.chatCount ?? 0) + 1 }
+            : ws
+        )
+      );
+      return mapped;
     },
     [documents, workspaces]
   );
 
-  const appendChatMessages = useCallback(
-    (threadId: string, userMessage: ChatMessage, assistantMessage: ChatMessage) => {
-      setState((prev) => ({
-        ...prev,
-        chats: prev.chats.map((thread) => {
-          if (thread.id !== threadId) return thread;
-          const isFirst = thread.messages.length === 0;
-          const autoTitle =
-            isFirst && userMessage.content.length > 0
-              ? userMessage.content.slice(0, 56)
-              : thread.title;
-          return {
-            ...thread,
-            title: autoTitle,
-            dateGroup: 'Today',
-            timeLabel: 'Just now',
-            messages: [...thread.messages, userMessage, assistantMessage],
-          };
-        }),
-      }));
-    },
-    []
-  );
-
-  const renameChatThread = useCallback((threadId: string, title: string) => {
-    const trimmed = title.trim();
-    if (!trimmed) return;
-    setState((prev) => ({
-      ...prev,
-      chats: prev.chats.map((t) => (t.id === threadId ? { ...t, title: trimmed } : t)),
-    }));
-  }, []);
-
-  const deleteChatThread = useCallback(
-    (threadId: string) => {
-      setState((prev) => ({
-        ...prev,
-        chats: prev.chats.filter((t) => t.id !== threadId),
-      }));
-      showToast('Conversation deleted', 'info');
+  const renameChatThread = useCallback(
+    async (threadId: string, title: string) => {
+      const trimmed = title.trim();
+      if (!trimmed) return;
+      const data = await renameChatApi(threadId, trimmed);
+      setChats((prev) =>
+        prev.map((t) =>
+          t.id === threadId ? { ...t, title: data.chat.title } : t
+        )
+      );
+      showToast('Chat renamed');
     },
     [showToast]
+  );
+
+  const deleteChatThread = useCallback(
+    async (threadId: string) => {
+      const target = chats.find((c) => c.id === threadId);
+      await deleteChatApi(threadId);
+      setChats((prev) => prev.filter((t) => t.id !== threadId));
+      if (target) {
+        setWorkspaces((prev) =>
+          prev.map((ws) =>
+            ws.id === target.workspaceId
+              ? { ...ws, chatCount: Math.max(0, (ws.chatCount ?? 1) - 1) }
+              : ws
+          )
+        );
+      }
+      showToast('Conversation deleted', 'info');
+    },
+    [chats, showToast]
   );
 
   const createNote = useCallback(
@@ -956,6 +1116,14 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
   const visibleDocuments = user ? documents : [];
   const visibleDocumentsLoading = user ? documentsLoading : false;
   const visibleDocumentsError = user ? documentsError : null;
+  const visibleChats = useMemo(() => {
+    if (!user) return [];
+    return chats.map((chat) => {
+      if (chat.documentId) return chat;
+      const fallbackDoc = documents.find((d) => d.workspaceId === chat.workspaceId);
+      return fallbackDoc ? { ...chat, documentId: fallbackDoc.id } : chat;
+    });
+  }, [user, chats, documents]);
 
   return (
     <KnowSpaceContext.Provider
@@ -969,6 +1137,12 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         documentsLoading: visibleDocumentsLoading,
         documentsError: visibleDocumentsError,
         refreshDocuments,
+        chats: visibleChats,
+        chatsLoading: user ? chatsLoading : false,
+        chatsError: user ? chatsError : null,
+        refreshChats,
+        loadChatMessages,
+        setChatThreadMessages,
         hydrated,
         toast,
         dismissToast,
@@ -994,7 +1168,6 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         completeProcessingDocument,
         deleteDocument,
         createChatThread,
-        appendChatMessages,
         renameChatThread,
         deleteChatThread,
         createNote,

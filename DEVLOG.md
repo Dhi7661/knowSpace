@@ -52,9 +52,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M6: Chat UI
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Typed chat and SSE streaming client (`lib/api/chat.ts`) consuming `sources`, `token`, `done`, and `error` events with `AbortController`; Markdown + clickable `[n]` citation chip renderer (`components/ChatMessageBody.tsx`) using `react-markdown`; wired `KnowSpaceProvider` (`chats` fetched per workspace, live message loading, create/rename/delete chat API calls) and removed `INITIAL_CHATS` / `localStorage` chat persistence; wired `app/documents/[id]/page.tsx` (chat switcher, rename/delete/new chat, style/length options, document vs workspace scope toggle, streaming display, Stop abort handling, Copy, Regenerate, 👍/👎 feedback, neutral `NOT_FOUND` state, and citation reference card) and `app/history/page.tsx`.
+- **Broke:** React 19's `react-hooks/set-state-in-effect` rule flagged calling `setMessagesLoading(true)` synchronously inside `useEffect`, and `exhaustive-deps` flagged calling `refreshChatsForWorkspaces` from the user-load effect.
+- **Learned:** Deriving loading state from `!activeThread.loaded && !activeMessagesError` and keying error state by `chatId` eliminates synchronous `setState` inside `useEffect` and prevents stale error banners when switching chats.
 
 ## M7: Citations and document viewer
 
