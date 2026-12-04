@@ -46,9 +46,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M5: RAG answering API
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Owner-scoped chat and message ownership middleware (`requireChatOwner`, `requireMessageOwner`, 404 for non-owners); chat CRUD and history routes (`GET/POST /api/workspaces/:id/chats`, `PATCH/DELETE /api/chats/:id`, `GET /api/chats/:id/messages`, `POST /api/messages/:id/feedback`); scoped pgvector cosine retrieval (`server/src/modules/chat/retrieval.ts`) filtering by `userId`, `workspaceId`, and `READY` documents with short follow-up expansion (`< 6` words) and `RETRIEVAL_MIN_SCORE` threshold; prompt builder with delimiter tag escaping (`server/src/ai/prompts/chat.ts`); streaming Gemini chat adapter (`server/src/ai/chat.ts`) and SSE `POST /api/chats/:id/messages` endpoint supporting `NOT_FOUND` short-circuiting, `[n]` citation validation/persistence, `regenerate`, rate limiting, and `STOPPED` persistence on client abort. Also hardened M4 chunk inserts (50-row batches, `\u0000` stripping) and Gemini `429` `retryDelay` pacing.
+- **Broke:** Initial M5 `createApp` refactor accidentally duplicated `const embeddings` in `server/src/index.ts`, caught by `tsc`. Using `req.on('close')` on a `POST` SSE route can fire when the body finishes rather than on client disconnect.
+- **Learned:** Watching `res.on('close')` before `res.writableEnded` reliably detects mid-stream client aborts to cancel upstream Gemini generation and persist `STOPPED` partial answers; buffering only the first few characters of the stream lets the server intercept literal `NOT_FOUND` responses cleanly without delaying normal token streaming.
 
 ## M6: Chat UI
 

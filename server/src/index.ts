@@ -1,3 +1,4 @@
+import { createGeminiChatClient } from './ai/chat';
 import { createGeminiEmbeddingClient } from './ai/embeddings';
 import { loadEnv } from './config/env';
 import { createApp } from './app';
@@ -19,6 +20,11 @@ const embeddings = createGeminiEmbeddingClient({
   dimensions: env.EMBEDDING_DIMENSIONS,
 });
 
+const chatClient = createGeminiChatClient({
+  apiKey: env.GEMINI_API_KEY,
+  model: env.GEMINI_CHAT_MODEL,
+});
+
 const ingestionQueue = createIngestionQueue({ storage, embeddings });
 
 const app = createApp({
@@ -28,6 +34,11 @@ const app = createApp({
   maxUploadMb: env.MAX_UPLOAD_MB,
   storage,
   ingestionQueue,
+  embeddings,
+  chatClient,
+  retrievalTopK: env.RETRIEVAL_TOP_K,
+  retrievalMinScore: env.RETRIEVAL_MIN_SCORE,
+  chatRateLimitPerMin: env.CHAT_RATE_LIMIT_PER_MIN,
   isProduction: env.NODE_ENV === 'production',
   isTest: env.NODE_ENV === 'test',
 });

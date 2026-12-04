@@ -2,10 +2,17 @@ import express, { NextFunction, Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
+import { ChatModelClient } from './ai/chat';
+import { EmbeddingClient } from './ai/embeddings';
 import { AppError } from './lib/errors';
 import { LocalStorageAdapter, StorageAdapter } from './lib/storage';
 import { requireCsrfHeader } from './middleware/csrf';
 import { createAuthRouter } from './modules/auth/routes';
+import {
+  createChatsRouter,
+  createMessagesRouter,
+  createWorkspaceChatsRouter,
+} from './modules/chat/routes';
 import {
   createDocumentsRouter,
   createWorkspaceDocumentsRouter,
@@ -20,9 +27,27 @@ export interface AppOptions {
   maxUploadMb?: number;
   storage?: StorageAdapter;
   ingestionQueue?: IngestionQueue;
+  embeddings?: EmbeddingClient;
+  chatClient?: ChatModelClient;
+  retrievalTopK?: number;
+  retrievalMinScore?: number;
+  chatRateLimitPerMin?: number;
   isProduction?: boolean;
   isTest?: boolean;
 }
+
+const unconfiguredEmbeddings: EmbeddingClient = {
+  async embed() {
+    throw new AppError(503, 'AI_UNAVAILABLE', 'Embedding service is not configured.');
+  },
+};
+
+const unconfiguredChatClient: ChatModelClient = {
+  modelName: 'unconfigured',
+  async *streamAnswer() {
+    throw new AppError(503, 'AI_UNAVAILABLE', 'Chat service is not configured.');
+  },
+};
 
 interface HttpError extends Error {
   status?: number;
@@ -36,6 +61,11 @@ export function createApp({
   maxUploadMb = 10,
   storage = new LocalStorageAdapter('./storage/uploads'),
   ingestionQueue,
+  embeddings = unconfiguredEmbeddings,
+  chatClient = unconfiguredChatClient,
+  retrievalTopK = 6,
+  retrievalMinScore,
+  chatRateLimitPerMin = 10,
   isProduction = false,
   isTest = false,
 }: AppOptions) {
@@ -78,6 +108,20 @@ export function createApp({
     })
   );
   app.use('/api/documents', createDocumentsRouter({ jwtSecret, storage, queue: ingestionQueue }));
+  app.use('/api/workspaces', createWorkspaceChatsRouter(jwtSecret));
+  app.use(
+    '/api/chats',
+    createChatsRouter({
+      jwtSecret,
+      embeddings,
+      chatClient,
+      retrievalTopK,
+      retrievalMinScore,
+      chatRateLimitPerMin,
+      isTest,
+    })
+  );
+  app.use('/api/messages', createMessagesRouter(jwtSecret));
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({
