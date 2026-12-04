@@ -60,6 +60,9 @@ describe('M5 RAG chat & SSE streaming API (integration)', () => {
 
   const mockChatClient: ChatModelClient = {
     modelName: 'gemini-test-model',
+    async generateText() {
+      return { text: '' };
+    },
     async *streamAnswer({ systemInstruction, history, userMessage, abortSignal }) {
       capturedCalls.push({ systemInstruction, history, userMessage });
 

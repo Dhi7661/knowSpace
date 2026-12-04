@@ -64,9 +64,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M8: Summary and quiz
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Map-reduce document summary service (`POST /api/documents/:id/summary`, 20k-char chunk grouping, cached in `Document.summary` unless `refresh: true`), quiz generator (`POST /api/documents/:id/quizzes`, Zod + locator validation with 1 automatic error-feedback retry and `502` on double failure), quiz retrieval (`GET /api/quizzes/:id`, omitting `answer`/`explanation`), server-side scoring (`POST /api/quizzes/:id/attempts`, persisting `QuizAttempt`), `requireQuizOwner` (404 for non-owners), prompts in `server/src/ai/prompts/tools.ts`, unit/integration tests (`server/src/modules/tools/tools.test.ts`), and wired `app/ai-tools/summarizer/page.tsx` and `app/ai-tools/quiz/page.tsx` via `lib/api/tools.ts`.
+- **Broke:** Extending `ChatModelClient` with `generateText` required updating test mocks in `chat.test.ts` and `app.ts`; case-sensitive `accent` comparison would mark lowercase `"true"` wrong against `"True"`.
+- **Learned:** Using `sensitivity: 'base'` for grading and stripping optional markdown fences around JSON before Zod parsing keeps server-side quiz generation and scoring resilient without weakening schema strictness.
 
 ## M9: Evaluation harness
 
