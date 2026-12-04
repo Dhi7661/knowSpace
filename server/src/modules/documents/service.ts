@@ -2,6 +2,7 @@ import { DocumentStatus } from '@prisma/client';
 import { AppError } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
 import { StorageAdapter } from '../../lib/storage';
+import { IngestionQueue } from '../ingestion/queue';
 import { validateUploadFile } from './validator';
 
 export interface DocumentDto {
@@ -127,8 +128,9 @@ export async function uploadWorkspaceDocument(params: {
   file: { originalname: string; mimetype: string; buffer: Buffer };
   maxUploadMb: number;
   storage: StorageAdapter;
+  queue?: IngestionQueue;
 }): Promise<DocumentDto> {
-  const { userId, workspaceId, file, maxUploadMb, storage } = params;
+  const { userId, workspaceId, file, maxUploadMb, storage, queue } = params;
 
   const validated = validateUploadFile(file, maxUploadMb);
 
@@ -164,6 +166,7 @@ export async function uploadWorkspaceDocument(params: {
       },
       select: DOCUMENT_SELECT,
     });
+    queue?.enqueue(created.id);
     return toDocumentDto(created);
   } catch (err) {
     await storage.delete(storageKey).catch(() => undefined);
@@ -200,4 +203,52 @@ export async function deleteDocumentById(
   }
 
   await storage.delete(doc.storageKey);
+}
+
+export async function reprocessDocumentById(
+  userId: string,
+  documentId: string,
+  queue?: IngestionQueue
+): Promise<DocumentDto> {
+  const existing = await prisma.document.findFirst({
+    where: {
+      id: documentId,
+      workspace: { userId },
+    },
+    select: {
+      id: true,
+      status: true,
+    },
+  });
+
+  if (!existing) {
+    throw new AppError(404, 'NOT_FOUND', 'Document not found.');
+  }
+
+  if (existing.status !== 'FAILED' && existing.status !== 'READY') {
+    throw new AppError(
+      409,
+      'CONFLICT',
+      'Document is currently queued or processing.'
+    );
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.documentChunk.deleteMany({
+      where: { documentId: existing.id },
+    });
+
+    return tx.document.update({
+      where: { id: existing.id },
+      data: {
+        status: 'QUEUED',
+        processingError: null,
+        pageCount: null,
+      },
+      select: DOCUMENT_SELECT,
+    });
+  });
+
+  queue?.enqueue(updated.id);
+  return toDocumentDto(updated);
 }

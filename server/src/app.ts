@@ -10,6 +10,7 @@ import {
   createDocumentsRouter,
   createWorkspaceDocumentsRouter,
 } from './modules/documents/routes';
+import { IngestionQueue } from './modules/ingestion/queue';
 import { createWorkspacesRouter } from './modules/workspaces/routes';
 
 export interface AppOptions {
@@ -18,6 +19,7 @@ export interface AppOptions {
   jwtExpiresIn?: string;
   maxUploadMb?: number;
   storage?: StorageAdapter;
+  ingestionQueue?: IngestionQueue;
   isProduction?: boolean;
   isTest?: boolean;
 }
@@ -33,6 +35,7 @@ export function createApp({
   jwtExpiresIn = '7d',
   maxUploadMb = 10,
   storage = new LocalStorageAdapter('./storage/uploads'),
+  ingestionQueue,
   isProduction = false,
   isTest = false,
 }: AppOptions) {
@@ -71,9 +74,10 @@ export function createApp({
       jwtSecret,
       maxUploadMb,
       storage,
+      queue: ingestionQueue,
     })
   );
-  app.use('/api/documents', createDocumentsRouter({ jwtSecret, storage }));
+  app.use('/api/documents', createDocumentsRouter({ jwtSecret, storage, queue: ingestionQueue }));
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({

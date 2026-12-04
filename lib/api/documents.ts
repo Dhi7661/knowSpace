@@ -55,3 +55,12 @@ export async function deleteDocument(id: string) {
     method: 'DELETE',
   });
 }
+
+export async function reprocessDocument(id: string) {
+  return apiFetch<{ document: ApiDocument }>(
+    `/api/documents/${encodeURIComponent(id)}/reprocess`,
+    {
+      method: 'POST',
+    }
+  );
+}
