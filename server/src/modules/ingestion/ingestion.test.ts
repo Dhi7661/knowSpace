@@ -8,6 +8,7 @@ import { createApp } from '../../app';
 import { prisma } from '../../lib/prisma';
 import { LocalStorageAdapter } from '../../lib/storage';
 import { createIngestionQueue, IngestionQueue } from './queue';
+import { toSafeErrorMessage } from './worker';
 
 const CSRF = { 'X-Requested-With': 'KnowSpace' };
 
@@ -187,6 +188,49 @@ describe('Ingestion pipeline & reprocess (integration)', () => {
     expect(recovered.body.document.status).toBe('FAILED');
     expect(recovered.body.document.processingError).toBe(
       'Processing was interrupted. Click Reprocess.'
+    );
+  });
+
+  it('inserts >50 chunks across multiple batches cleanly', async () => {
+    const bigLines = Array.from({ length: 120 }, (_, i) =>
+      `Line ${i + 1}: Batched pgvector insertion test with plenty of distinct text to force >50 chunks across batches. ${'word '.repeat(75)}`
+    ).join('\n');
+
+    const up = await agentA
+      .post(`/api/workspaces/${wsId}/documents`)
+      .set(CSRF)
+      .attach('file', Buffer.from(bigLines, 'utf8'), {
+        filename: 'many-chunks.txt',
+        contentType: 'text/plain',
+      });
+
+    expect(up.status).toBe(202);
+    const docId = up.body.document.id as string;
+
+    await queue.waitForIdle();
+
+    const docRes = await agentA.get(`/api/documents/${docId}`);
+    expect(docRes.status).toBe(200);
+    expect(docRes.body.document.status).toBe('READY');
+
+    const count = await prisma.documentChunk.count({ where: { documentId: docId } });
+    expect(count).toBeGreaterThan(55);
+  });
+
+  it('maps Gemini invalid key, quota, and transaction timeout errors safely', () => {
+    expect(
+      toSafeErrorMessage({
+        status: 400,
+        message: '{"error":{"code":400,"message":"API key not valid. Please pass a valid API key."}}',
+      })
+    ).toBe('AI embedding configuration error. Please check server configuration.');
+
+    expect(toSafeErrorMessage({ status: 429, message: 'RESOURCE_EXHAUSTED' })).toBe(
+      'Embedding service is temporarily busy. Click Reprocess to try again.'
+    );
+
+    expect(toSafeErrorMessage({ code: 'P2028', message: 'Transaction already closed' })).toBe(
+      'Timed out while saving indexed chunks. Click Reprocess to try again.'
     );
   });
 });

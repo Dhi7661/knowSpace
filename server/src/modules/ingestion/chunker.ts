@@ -69,7 +69,7 @@ export function splitSectionText(
   targetSize = TARGET_CHUNK_CHARS,
   overlap = CHUNK_OVERLAP_CHARS
 ): string[] {
-  const text = rawText.trim();
+  const text = rawText.replace(/\u0000/g, '').trim();
   if (!text) return [];
   if (text.length <= targetSize) {
     return text.length >= MIN_CHUNK_CHARS ? [text] : [];
@@ -103,7 +103,7 @@ export function chunkPlainTextWithLineLocators(
   targetSize = TARGET_CHUNK_CHARS,
   overlap = CHUNK_OVERLAP_CHARS
 ): Array<{ locator: string; content: string }> {
-  const lines = rawText.split('\n');
+  const lines = rawText.replace(/\u0000/g, '').split('\n');
   while (lines.length > 0 && lines[lines.length - 1].trim() === '') {
     lines.pop();
   }
