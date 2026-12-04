@@ -71,6 +71,8 @@ export interface CitationRef {
   documentTitle: string;
   pageNumber: number;
   quote: string;
+  chunkId?: string;
+  locator?: string;
 }
 
 export interface ChatMessage {
@@ -80,6 +82,9 @@ export interface ChatMessage {
   content: string;
   keyFindings?: string[];
   citations?: CitationRef[];
+  status?: 'COMPLETE' | 'STOPPED' | 'ERROR';
+  feedback?: 1 | -1 | null;
+  isNotFound?: boolean;
 }
 
 export interface ChatThread {
@@ -90,6 +95,9 @@ export interface ChatThread {
   documentCountLabel?: string;
   dateGroup: 'Today' | 'Yesterday' | 'Earlier this week';
   timeLabel: string;
+  messageCount?: number;
+  updatedAt?: string;
+  loaded?: boolean;
   messages: ChatMessage[];
 }
 
