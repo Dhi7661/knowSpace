@@ -400,8 +400,12 @@ function DocumentReaderInner({ id }: { id: string }) {
         controller.signal.aborted ||
         (err instanceof Error && err.name === 'AbortError');
       if (isAbort && targetChatId) {
-        await new Promise((r) => setTimeout(r, 150));
-        await loadChatMessages(targetChatId).catch(() => undefined);
+        await new Promise((r) => setTimeout(r, 350));
+        const loaded = await loadChatMessages(targetChatId).catch(() => []);
+        if (loaded.length > 0 && loaded[loaded.length - 1].role === 'user') {
+          await new Promise((r) => setTimeout(r, 450));
+          await loadChatMessages(targetChatId).catch(() => undefined);
+        }
       } else {
         const msg =
           err instanceof Error ? err.message : 'Failed to stream answer. Please try again.';
@@ -993,43 +997,80 @@ function DocumentReaderInner({ id }: { id: string }) {
                 </div>
               ) : null}
 
-              {activeThread?.messages.map((msg, idx) => {
-                const isLastAssistant =
-                  msg.role === 'assistant' &&
-                  idx === activeThread.messages.length - 1;
+              {(() => {
+                const msgs = activeThread?.messages ?? [];
+                const lastAssistantIdx = msgs.reduce(
+                  (acc, m, i) => (m.role === 'assistant' ? i : acc),
+                  -1
+                );
+                return msgs.map((msg, idx) => {
+                  const isLastAssistant = idx === lastAssistantIdx;
 
-                if (msg.role === 'user') {
-                  return (
-                    <div
-                      key={msg.id}
-                      className="self-end max-w-[88%] px-3 py-2 rounded-md bg-moss-selected border border-outline-variant text-[13px] text-on-surface"
-                    >
-                      {msg.content}
-                    </div>
-                  );
-                }
+                  if (msg.role === 'user') {
+                    return (
+                      <div key={msg.id} className="self-end max-w-[88%] flex flex-col items-end gap-1">
+                        <div className="px-3 py-2 rounded-md bg-moss-selected border border-outline-variant text-[13px] text-on-surface">
+                          {msg.content}
+                        </div>
+                        {!isGenerating && idx === msgs.length - 1 && (
+                          <button
+                            type="button"
+                            onClick={() => void submitQuestion('', { regenerate: true })}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-on-surface-variant hover:text-on-surface hover:bg-moss-tint"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Regenerate</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  }
 
-                if (msg.status === 'ERROR') {
-                  return (
-                    <div
-                      key={msg.id}
-                      className="p-3 rounded bg-error-container text-xs text-on-error-container"
-                    >
-                      The AI service was unavailable for this turn. Try regenerating below.
-                    </div>
-                  );
-                }
+                  if (msg.status === 'ERROR') {
+                    return (
+                      <div
+                        key={msg.id}
+                        className="p-3 rounded bg-error-container text-xs text-on-error-container flex items-center justify-between gap-2"
+                      >
+                        <span>The AI service was unavailable for this turn.</span>
+                        {isLastAssistant && (
+                          <button
+                            type="button"
+                            disabled={isGenerating}
+                            onClick={() => void submitQuestion('', { regenerate: true })}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface border border-outline-variant text-[11px] font-medium text-on-surface shrink-0 disabled:opacity-50"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Regenerate</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  }
 
-                if (msg.isNotFound) {
-                  return (
-                    <div
-                      key={msg.id}
-                      className="p-3 rounded bg-surface border border-outline-variant text-xs text-on-surface-variant"
-                    >
-                      {msg.content}
-                    </div>
-                  );
-                }
+                  if (msg.isNotFound) {
+                    return (
+                      <div
+                        key={msg.id}
+                        className="p-3 rounded bg-surface border border-outline-variant text-xs text-on-surface-variant flex flex-col gap-2"
+                      >
+                        <span>{msg.content}</span>
+                        {isLastAssistant && (
+                          <div className="flex items-center justify-start pt-1 border-t border-outline-variant/60">
+                            <button
+                              type="button"
+                              disabled={isGenerating}
+                              onClick={() => void submitQuestion('', { regenerate: true })}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-on-surface-variant hover:text-on-surface hover:bg-moss-tint disabled:opacity-50"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Regenerate</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
 
                 const msgSources = msg.citations ?? [];
                 const validSourceNos = new Set(
@@ -1144,7 +1185,8 @@ function DocumentReaderInner({ id }: { id: string }) {
                     </div>
                   </div>
                 );
-              })}
+                });
+              })()}
 
               {isGenerating && (
                 <div className="p-3 rounded-md bg-surface border border-secondary/60 flex flex-col gap-2">
