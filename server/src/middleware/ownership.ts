@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { Document, Workspace } from '@prisma/client';
+import { Chat, Document, Message, Workspace } from '@prisma/client';
 import { AppError } from '../lib/errors';
 import { prisma } from '../lib/prisma';
 
@@ -8,6 +8,8 @@ declare global {
     interface Request {
       workspace?: Workspace;
       document?: Document;
+      chat?: Chat;
+      message?: Message;
     }
   }
 }
@@ -78,6 +80,80 @@ export async function requireDocumentOwner(
     }
 
     req.document = document;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function requireChatOwner(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+) {
+  const userId = req.user?.id;
+  const rawId = req.params.id;
+  const chatId = typeof rawId === 'string' ? rawId : undefined;
+
+  if (!userId) {
+    return next(new AppError(401, 'UNAUTHORIZED', 'Authentication required.'));
+  }
+
+  if (!chatId) {
+    return next(new AppError(404, 'NOT_FOUND', 'Chat not found.'));
+  }
+
+  try {
+    const chat = await prisma.chat.findFirst({
+      where: {
+        id: chatId,
+        workspace: { userId },
+      },
+    });
+
+    if (!chat) {
+      return next(new AppError(404, 'NOT_FOUND', 'Chat not found.'));
+    }
+
+    req.chat = chat;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function requireMessageOwner(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+) {
+  const userId = req.user?.id;
+  const rawId = req.params.id;
+  const messageId = typeof rawId === 'string' ? rawId : undefined;
+
+  if (!userId) {
+    return next(new AppError(401, 'UNAUTHORIZED', 'Authentication required.'));
+  }
+
+  if (!messageId) {
+    return next(new AppError(404, 'NOT_FOUND', 'Message not found.'));
+  }
+
+  try {
+    const message = await prisma.message.findFirst({
+      where: {
+        id: messageId,
+        chat: {
+          workspace: { userId },
+        },
+      },
+    });
+
+    if (!message) {
+      return next(new AppError(404, 'NOT_FOUND', 'Message not found.'));
+    }
+
+    req.message = message;
     return next();
   } catch (err) {
     return next(err);
