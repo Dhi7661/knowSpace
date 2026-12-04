@@ -116,5 +116,23 @@ describe('chunker', () => {
       })
     ).toThrowError(IngestionError);
   });
+
+  it('strips NUL bytes so PostgreSQL UTF-8 inserts never fail', () => {
+    const chunks = buildDocumentChunks({
+      kind: 'sections',
+      pageCount: 1,
+      sections: [
+        {
+          pageNumber: 1,
+          locator: 'Page 1',
+          text: 'Hello\u0000 world with NUL\u0000 bytes stripped safely before database insertion.',
+        },
+      ],
+    });
+
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0].content).not.toContain('\u0000');
+    expect(chunks[0].content).toContain('Hello world');
+  });
 });
 
