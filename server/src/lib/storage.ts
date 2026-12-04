@@ -73,20 +73,42 @@ export interface S3StorageConfig {
   secretAccessKey: string;
 }
 
+export function normalizeS3EndpointAndRegion(rawEndpoint: string): {
+  endpoint: string;
+  region: string;
+} {
+  const trimmed = rawEndpoint.trim().replace(/\/+$/, '');
+  const endpoint = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let region = 'us-east-1';
+  try {
+    const host = new URL(endpoint).hostname;
+    const b2Match = host.match(/^s3\.([a-z0-9-]+)\.backblazeb2\.com$/i);
+    if (b2Match) {
+      region = b2Match[1];
+    }
+  } catch {
+    // Keep fallback region
+  }
+  return { endpoint, region };
+}
+
 export class S3StorageAdapter implements StorageAdapter {
   private readonly client: S3Client;
   private readonly bucket: string;
 
   constructor(config: S3StorageConfig) {
     this.bucket = config.bucket;
+    const { endpoint, region } = normalizeS3EndpointAndRegion(config.endpoint);
     this.client = new S3Client({
-      endpoint: config.endpoint,
-      region: 'us-east-1',
+      endpoint,
+      region,
       credentials: {
         accessKeyId: config.accessKeyId,
         secretAccessKey: config.secretAccessKey,
       },
       forcePathStyle: true,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
     });
   }
 

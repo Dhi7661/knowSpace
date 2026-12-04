@@ -88,7 +88,7 @@ export function createApp({
     });
   });
 
-  app.use((err: HttpError, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: HttpError, req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof AppError) {
       return res.status(err.status).json({
         error: {
@@ -100,6 +100,18 @@ export function createApp({
 
     const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
     const code = err.code ?? (status === 400 ? 'BAD_REQUEST' : 'INTERNAL_ERROR');
+
+    if (status >= 500 && !isTest) {
+      console.error('[API Error]', {
+        method: req.method,
+        path: req.path,
+        status,
+        code,
+        name: err.name,
+        message: err.message,
+      });
+    }
+
     const message =
       isProduction && status === 500
         ? 'Internal server error'
