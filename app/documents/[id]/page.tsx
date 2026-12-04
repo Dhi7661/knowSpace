@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  FileText,
   Loader2,
   Maximize2,
   MessageSquare,
@@ -25,6 +26,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { ChatMessageBody } from '@/components/ChatMessageBody';
@@ -37,7 +39,61 @@ import {
   SseSourceItem,
   streamChatMessage,
 } from '@/lib/api/chat';
+import { ApiDocumentChunk, listDocumentChunks } from '@/lib/api/documents';
 import { ChatMessage, CitationRef } from '@/lib/types';
+
+interface ViewerPage {
+  pageNumber: number;
+  sectionTitle: string;
+  chunks: ApiDocumentChunk[];
+}
+
+const CHUNKS_PER_TEXT_PAGE = 5;
+
+function buildViewerPages(chunks: ApiDocumentChunk[]): {
+  pages: ViewerPage[];
+  chunkPageMap: Map<string, number>;
+} {
+  const chunkPageMap = new Map<string, number>();
+  if (chunks.length === 0) {
+    return { pages: [], chunkPageMap };
+  }
+
+  const hasPdfPages = chunks.some((c) => typeof c.pageNumber === 'number' && c.pageNumber > 0);
+  if (hasPdfPages) {
+    const byPage = new Map<number, ApiDocumentChunk[]>();
+    for (const c of chunks) {
+      const p = c.pageNumber && c.pageNumber > 0 ? c.pageNumber : 1;
+      const list = byPage.get(p) ?? [];
+      list.push(c);
+      byPage.set(p, list);
+      chunkPageMap.set(c.id, p);
+    }
+    const pages = [...byPage.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([pageNumber, pageChunks]) => ({
+        pageNumber,
+        sectionTitle: pageChunks[0]?.locator || `Page ${pageNumber}`,
+        chunks: pageChunks,
+      }));
+    return { pages, chunkPageMap };
+  }
+
+  const pages: ViewerPage[] = [];
+  for (let i = 0; i < chunks.length; i += CHUNKS_PER_TEXT_PAGE) {
+    const slice = chunks.slice(i, i + CHUNKS_PER_TEXT_PAGE);
+    const pageNumber = pages.length + 1;
+    for (const c of slice) {
+      chunkPageMap.set(c.id, pageNumber);
+    }
+    pages.push({
+      pageNumber,
+      sectionTitle: slice[0]?.locator || `Section ${pageNumber}`,
+      chunks: slice,
+    });
+  }
+  return { pages, chunkPageMap };
+}
 
 const SUGGESTED_QUESTIONS = [
   'Summarise the key findings.',
@@ -49,6 +105,7 @@ const SUGGESTED_QUESTIONS = [
 function DocumentReaderInner({ id }: { id: string }) {
   const searchParams = useSearchParams();
   const initialChatId = searchParams.get('chatId');
+  const initialChunkId = searchParams.get('chunk');
   const initialPageParam = Number(searchParams.get('page') || '0');
 
   const {
@@ -82,13 +139,78 @@ function DocumentReaderInner({ id }: { id: string }) {
     [chats, doc?.workspaceId]
   );
 
+  const [chunkData, setChunkData] = useState<{
+    docId: string;
+    chunks: ApiDocumentChunk[];
+    error?: string;
+  } | null>(null);
+  const [pdfViewMode, setPdfViewMode] = useState<'pdf' | 'text'>('pdf');
+  const [highlightedChunkOverride, setHighlightedChunkOverride] = useState<{
+    docId: string;
+    chunkId: string | null;
+  } | null>(null);
+
+  const isDocReady = doc?.status === 'READY' || doc?.status === 'Indexed';
+
+  useEffect(() => {
+    if (!doc?.id || !isDocReady) return;
+    if (chunkData?.docId === doc.id && !chunkData.error) return;
+    let cancelled = false;
+    listDocumentChunks(doc.id)
+      .then((res) => {
+        if (!cancelled) {
+          setChunkData({ docId: doc.id, chunks: res.chunks });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setChunkData({
+            docId: doc.id,
+            chunks: [],
+            error: err instanceof Error ? err.message : 'Unable to load document chunks.',
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [doc?.id, isDocReady, chunkData?.docId, chunkData?.error]);
+
+  const docChunks = useMemo(
+    () => (chunkData && chunkData.docId === doc?.id ? chunkData.chunks : []),
+    [chunkData, doc?.id]
+  );
+  const isChunksLoading = Boolean(doc?.id && isDocReady && chunkData?.docId !== doc.id);
+
+  const { pages: viewerPages, chunkPageMap } = useMemo(
+    () => buildViewerPages(docChunks),
+    [docChunks]
+  );
+
+  const activeHighlightedChunkId =
+    highlightedChunkOverride && highlightedChunkOverride.docId === doc?.id
+      ? highlightedChunkOverride.chunkId
+      : initialChunkId;
+
+  const activeHighlightedChunk = useMemo(
+    () =>
+      activeHighlightedChunkId
+        ? docChunks.find((c) => c.id === activeHighlightedChunkId) || null
+        : null,
+    [docChunks, activeHighlightedChunkId]
+  );
+
   const defaultPage = useMemo(() => {
     if (!doc) return 1;
-    if (initialPageParam >= 1 && initialPageParam <= doc.pages.length) {
+    if (initialChunkId && chunkPageMap.has(initialChunkId)) {
+      return chunkPageMap.get(initialChunkId)!;
+    }
+    const maxPages = viewerPages.length || doc.pages.length || doc.pageCount || 1;
+    if (initialPageParam >= 1 && initialPageParam <= maxPages) {
       return initialPageParam;
     }
     return doc.pages.find((p) => p.highlightedCitation)?.pageNumber || 1;
-  }, [doc, initialPageParam]);
+  }, [doc, initialChunkId, chunkPageMap, viewerPages.length, initialPageParam]);
 
   const [pageState, setPageState] = useState<{ docId: string; page: number } | null>(null);
   const currentPage =
@@ -176,20 +298,20 @@ function DocumentReaderInner({ id }: { id: string }) {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [activeThread?.messages.length, streamingContent]);
 
-  const defaultCitation = useMemo(() => {
-    if (!activeThread) return null;
-    const lastWithCitation = [...activeThread.messages]
-      .reverse()
-      .find((m) => m.citations && m.citations.length > 0);
-    return lastWithCitation?.citations?.[0] || null;
-  }, [activeThread]);
-
   const selectedCitation =
     citationOverride && citationOverride.threadId === activeChatId
       ? citationOverride.citation
-      : defaultCitation;
+      : null;
   const setSelectedCitation = (citation: CitationRef | null) =>
     setCitationOverride({ threadId: activeChatId, citation });
+
+  useEffect(() => {
+    if (!activeHighlightedChunkId) return;
+    const el = document.getElementById('cited-chunk');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [activeHighlightedChunkId, currentPage, pdfViewMode]);
 
   if (!doc) {
     return (
@@ -204,15 +326,24 @@ function DocumentReaderInner({ id }: { id: string }) {
     );
   }
 
-  const totalPages = Math.max(1, doc.pages.length);
+  const totalPages = Math.max(
+    1,
+    viewerPages.length || doc.pages.length || doc.pageCount || 1
+  );
+  const currentViewerPage =
+    viewerPages.find((p) => p.pageNumber === currentPage) || viewerPages[0] || null;
   const pageData = doc.pages.find((p) => p.pageNumber === currentPage) || doc.pages[0];
 
   const handleCitationClick = (cit: CitationRef) => {
-    const targetPage = Math.min(Math.max(1, cit.pageNumber), totalPages);
-    setCurrentPage(targetPage);
     setSelectedCitation(cit);
-    setHighlightPulsePage(targetPage);
-    setMobilePanel('doc');
+    if (cit.documentId === doc.id) {
+      const mappedPage = cit.chunkId ? chunkPageMap.get(cit.chunkId) : undefined;
+      const targetPage = Math.min(Math.max(1, mappedPage ?? cit.pageNumber), totalPages);
+      setCurrentPage(targetPage);
+      setHighlightPulsePage(targetPage);
+      setHighlightedChunkOverride({ docId: doc.id, chunkId: cit.chunkId || null });
+      setMobilePanel('doc');
+    }
   };
 
   const handleDownload = () => {
@@ -499,6 +630,36 @@ function DocumentReaderInner({ id }: { id: string }) {
             </div>
 
             <div className="flex items-center gap-2">
+              {doc.fileType === 'PDF' && isDocReady && (
+                <div className="flex items-center border border-outline-variant rounded bg-surface p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPdfViewMode('pdf')}
+                    className={`px-2 py-0.5 rounded-sm text-[11px] font-medium ${
+                      pdfViewMode === 'pdf'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPdfViewMode('text')}
+                    className={`px-2 py-0.5 rounded-sm text-[11px] font-medium ${
+                      pdfViewMode === 'text'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <FileText className="w-3 h-3" />
+                      Text
+                    </span>
+                  </button>
+                </div>
+              )}
+
               <div className="flex items-center border border-outline-variant rounded bg-surface">
                 <button
                   type="button"
@@ -581,7 +742,7 @@ function DocumentReaderInner({ id }: { id: string }) {
                 <span className="text-[11px] font-medium text-on-surface-variant uppercase px-2">
                   Outline
                 </span>
-                {doc.pages.map((p) => (
+                {(viewerPages.length > 0 ? viewerPages : doc.pages).map((p) => (
                   <button
                     key={p.pageNumber}
                     type="button"
@@ -602,7 +763,7 @@ function DocumentReaderInner({ id }: { id: string }) {
                   Pages
                 </span>
                 <div className="grid grid-cols-2 gap-2 px-1">
-                  {doc.pages.map((p) => (
+                  {(viewerPages.length > 0 ? viewerPages : doc.pages).map((p) => (
                     <button
                       key={p.pageNumber}
                       type="button"
@@ -622,7 +783,108 @@ function DocumentReaderInner({ id }: { id: string }) {
 
             {/* Page Canvas */}
             <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex justify-center overflow-y-auto">
-              {!pageData ? (
+              {doc.fileType === 'PDF' && isDocReady && pdfViewMode === 'pdf' ? (
+                <div className="w-full max-w-4xl flex flex-col gap-3 self-start">
+                  {activeHighlightedChunk && (
+                    <div
+                      id="cited-chunk"
+                      className="p-3.5 rounded-md bg-accent-tint border border-aged-brass flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-semibold text-on-surface">
+                          Cited passage · {activeHighlightedChunk.locator}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPdfViewMode('text')}
+                            className="text-[11px] font-medium text-primary hover:underline"
+                          >
+                            View in text
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setHighlightedChunkOverride({ docId: doc.id, chunkId: null })
+                            }
+                            aria-label="Clear highlight"
+                            className="text-on-surface-variant hover:text-on-surface"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-xs leading-relaxed text-on-surface text-pretty">
+                        {activeHighlightedChunk.content}
+                      </p>
+                    </div>
+                  )}
+                  <iframe
+                    key={`${doc.id}-pdf-${currentPage}`}
+                    title={doc.title}
+                    src={`/api/documents/${encodeURIComponent(doc.id)}/file#page=${currentPage}`}
+                    className="w-full h-[calc(100vh-12rem)] min-h-[560px] rounded-md border border-outline-variant bg-white"
+                  />
+                </div>
+              ) : isChunksLoading ? (
+                <div className="bg-surface-container border border-outline-variant rounded-md p-8 max-w-2xl w-full flex items-center justify-center gap-2 text-xs text-on-surface-variant self-start">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Loading document passages...</span>
+                </div>
+              ) : currentViewerPage ? (
+                <article
+                  style={{
+                    fontSize: `${zoomPercent}%`,
+                  }}
+                  className={`bg-surface-container border border-outline-variant rounded-md p-6 sm:p-8 lg:p-10 ${
+                    fitWidth ? 'max-w-4xl' : 'max-w-2xl'
+                  } w-full flex flex-col gap-5 self-start transition-all`}
+                >
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                    <span className="font-mono text-[11px] text-on-surface-variant uppercase truncate">
+                      {doc.headerSubtitle}
+                    </span>
+                    <span className="font-mono text-[11px] text-on-surface-variant tabular-nums shrink-0">
+                      Page {currentViewerPage.pageNumber} of {totalPages}
+                    </span>
+                  </div>
+
+                  <h2 className="font-headline text-xl font-semibold text-on-surface">
+                    {currentViewerPage.sectionTitle}
+                  </h2>
+
+                  <div className="flex flex-col gap-4">
+                    {currentViewerPage.chunks.map((chunk) => {
+                      const isHighlighted = chunk.id === activeHighlightedChunkId;
+                      return (
+                        <div
+                          key={chunk.id}
+                          id={isHighlighted ? 'cited-chunk' : undefined}
+                          className={
+                            isHighlighted
+                              ? 'p-4 rounded bg-accent-tint border border-aged-brass flex flex-col gap-1.5'
+                              : 'flex flex-col gap-1'
+                          }
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[11px] text-on-surface-variant">
+                              {chunk.locator}
+                            </span>
+                            {isHighlighted && (
+                              <span className="font-mono text-[10px] font-semibold text-on-surface uppercase">
+                                Cited passage
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-body text-[15px] leading-relaxed text-on-surface whitespace-pre-wrap text-pretty">
+                            {chunk.content}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </article>
+              ) : !pageData ? (
                 <article className="bg-surface-container border border-outline-variant rounded-md p-6 sm:p-8 lg:p-10 max-w-2xl w-full flex flex-col gap-5 self-start">
                   <div className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
                     <span className="font-mono text-[11px] text-on-surface-variant uppercase truncate">
@@ -1240,25 +1502,36 @@ function DocumentReaderInner({ id }: { id: string }) {
                     <span className="text-[11px] font-semibold text-on-surface truncate">
                       {selectedCitation.documentTitle}
                     </span>
-                    <span className="font-mono text-[11px] text-on-surface shrink-0 tabular-nums">
-                      [{selectedCitation.sourceLabel}] · {selectedCitation.locator || `Page ${selectedCitation.pageNumber}`}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono text-[11px] text-on-surface tabular-nums">
+                        [{selectedCitation.sourceLabel}] · {selectedCitation.locator || `Page ${selectedCitation.pageNumber}`}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Close citation"
+                        title="Close"
+                        onClick={() => setSelectedCitation(null)}
+                        className="text-on-surface-variant hover:text-on-surface"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <p className="text-xs text-on-surface-variant text-pretty">
                     “{selectedCitation.quote}”
                   </p>
                   <div className="flex items-center justify-between pt-1">
-                    {selectedCitation.documentId === doc.id && doc.pages.length > 0 ? (
+                    {selectedCitation.documentId === doc.id ? (
                       <button
                         type="button"
                         onClick={() => handleCitationClick(selectedCitation)}
                         className="text-[11px] font-medium text-primary hover:underline"
                       >
-                        Jump to page {selectedCitation.pageNumber}
+                        Jump to {selectedCitation.locator || `page ${selectedCitation.pageNumber}`}
                       </button>
                     ) : (
                       <Link
-                        href={`/documents/${selectedCitation.documentId}?page=${selectedCitation.pageNumber}`}
+                        href={`/documents/${selectedCitation.documentId}?chunk=${encodeURIComponent(selectedCitation.chunkId || '')}&page=${selectedCitation.pageNumber}`}
                         className="text-[11px] font-medium text-primary hover:underline"
                       >
                         Open {selectedCitation.documentTitle}

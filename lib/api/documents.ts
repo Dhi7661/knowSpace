@@ -64,3 +64,25 @@ export async function reprocessDocument(id: string) {
     }
   );
 }
+
+export interface ApiDocumentChunk {
+  id: string;
+  documentId: string;
+  chunkIndex: number;
+  pageNumber: number | null;
+  locator: string;
+  content: string;
+  tokenCount: number;
+}
+
+export async function listDocumentChunks(documentId: string) {
+  return apiFetch<{ chunks: ApiDocumentChunk[] }>(
+    `/api/documents/${encodeURIComponent(documentId)}/chunks`
+  );
+}
+
+export async function getDocumentChunk(documentId: string, chunkId: string) {
+  return apiFetch<{ chunk: ApiDocumentChunk }>(
+    `/api/documents/${encodeURIComponent(documentId)}/chunks/${encodeURIComponent(chunkId)}`
+  );
+}
