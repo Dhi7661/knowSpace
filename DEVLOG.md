@@ -40,9 +40,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M4: Ingestion pipeline
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Format extractors (`server/src/modules/ingestion/extractors.ts`) using `pdfjs-dist` (per-page locators, running header/footer stripping, 300-page limit, `< 50` char scanned-PDF detection), `mammoth` + `cheerio` (DOCX headings), Markdown headings, and TXT line ranges; page/section-aware chunker (`chunker.ts`, ~800 chars, ~120 overlap, `< 40` dropped, max 1,500); batched Gemini `gemini-embedding-001` client (`server/src/ai/embeddings.ts`, 768 dims, 50/batch, 4-attempt exponential backoff); single-concurrency in-process queue + startup recovery (`queue.ts`, `worker.ts`) storing chunks + vectors transactionally via `$executeRaw`; `POST /api/documents/:id/reprocess` and frontend `Retry` wiring (`reprocessDocument`). Added `server/` deps `pdfjs-dist`, `mammoth`, `cheerio`, and `@google/genai`.
+- **Broke:** `new Function('return import(...)')` failed inside Vitest's VM (`A dynamic import callback was not specified`), and `pdfjs-dist@6` targets Node `>=22.13.0`.
+- **Learned:** Standard `await import('pdfjs-dist/legacy/build/pdf.mjs')` works in both Vitest and Node 22+ CommonJS (`require(esm)`), and pinning `"engines": { "node": ">=22.13.0" }` keeps CI and Render aligned.
 
 ## M5: RAG answering API
 

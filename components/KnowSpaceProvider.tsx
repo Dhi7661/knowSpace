@@ -36,6 +36,7 @@ import {
   ApiDocument,
   deleteDocument as deleteDocumentApi,
   listAllDocuments,
+  reprocessDocument as reprocessDocumentApi,
   uploadDocument as uploadDocumentApi,
 } from '@/lib/api/documents';
 import {
@@ -120,7 +121,7 @@ interface KnowSpaceContextValue extends PersistedState {
   // Document actions
   uploadDocument: (workspaceId: string, file: File) => Promise<DocumentItem>;
   addDocument: (doc: DocumentItem) => void;
-  retryFailedDocument: (docId: string) => void;
+  retryFailedDocument: (docId: string) => Promise<void>;
   completeProcessingDocument: (docId: string) => void;
   deleteDocument: (docId: string) => Promise<void>;
 
@@ -575,8 +576,18 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const retryFailedDocument = useCallback(
-    (_docId: string) => {
-      showToast('Reprocessing will be enabled in M4.', 'info');
+    async (docId: string) => {
+      try {
+        const data = await reprocessDocumentApi(docId);
+        const mapped = mapApiDocument(data.document);
+        setDocuments((prev) => prev.map((d) => (d.id === docId ? mapped : d)));
+        showToast(`Reprocessing "${mapped.title}"...`);
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Unable to reprocess document.',
+          'error'
+        );
+      }
     },
     [showToast]
   );

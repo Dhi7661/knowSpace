@@ -1,6 +1,8 @@
+import { createGeminiEmbeddingClient } from './ai/embeddings';
 import { loadEnv } from './config/env';
 import { createApp } from './app';
 import { createStorageAdapter } from './lib/storage';
+import { createIngestionQueue } from './modules/ingestion/queue';
 
 const env = loadEnv();
 const storage = createStorageAdapter({
@@ -11,16 +13,33 @@ const storage = createStorageAdapter({
   s3SecretAccessKey: env.S3_SECRET_ACCESS_KEY,
 });
 
+const embeddings = createGeminiEmbeddingClient({
+  apiKey: env.GEMINI_API_KEY,
+  model: env.GEMINI_EMBEDDING_MODEL,
+  dimensions: env.EMBEDDING_DIMENSIONS,
+});
+
+const ingestionQueue = createIngestionQueue({ storage, embeddings });
+
 const app = createApp({
   clientOrigin: env.CLIENT_ORIGIN,
   jwtSecret: env.JWT_SECRET,
   jwtExpiresIn: env.JWT_EXPIRES_IN,
   maxUploadMb: env.MAX_UPLOAD_MB,
   storage,
+  ingestionQueue,
   isProduction: env.NODE_ENV === 'production',
   isTest: env.NODE_ENV === 'test',
 });
 
-app.listen(env.PORT, () => {
-  console.log(`KnowSpace API listening on port ${env.PORT} (${env.NODE_ENV})`);
+async function start() {
+  await ingestionQueue.recoverOnStartup();
+  app.listen(env.PORT, () => {
+    console.log(`KnowSpace API listening on port ${env.PORT} (${env.NODE_ENV})`);
+  });
+}
+
+start().catch((err) => {
+  console.error('Failed to start KnowSpace API:', err instanceof Error ? err.message : err);
+  process.exit(1);
 });

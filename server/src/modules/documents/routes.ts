@@ -6,6 +6,7 @@ import { StorageAdapter } from '../../lib/storage';
 import { createAuthMiddleware } from '../../middleware/auth';
 import { requireDocumentOwner, requireWorkspaceOwner } from '../../middleware/ownership';
 import { validateParams } from '../../middleware/validate';
+import { IngestionQueue } from '../ingestion/queue';
 import { workspaceIdParamSchema } from '../workspaces/schema';
 import { documentIdParamSchema } from './schema';
 import {
@@ -13,6 +14,7 @@ import {
   getDocumentById,
   listAllUserDocuments,
   listWorkspaceDocuments,
+  reprocessDocumentById,
   uploadWorkspaceDocument,
 } from './service';
 
@@ -20,6 +22,7 @@ export interface DocumentsRouterOptions {
   jwtSecret: string;
   maxUploadMb: number;
   storage: StorageAdapter;
+  queue?: IngestionQueue;
 }
 
 function createMulterUpload(maxUploadMb: number) {
@@ -41,6 +44,7 @@ export function createWorkspaceDocumentsRouter({
   jwtSecret,
   maxUploadMb,
   storage,
+  queue,
 }: DocumentsRouterOptions) {
   const router = Router();
   const requireAuth = createAuthMiddleware(jwtSecret);
@@ -99,6 +103,7 @@ export function createWorkspaceDocumentsRouter({
           file: req.file,
           maxUploadMb,
           storage,
+          queue,
         });
         return res.status(202).json({ document });
       } catch (err) {
@@ -113,6 +118,7 @@ export function createWorkspaceDocumentsRouter({
 export function createDocumentsRouter({
   jwtSecret,
   storage,
+  queue,
 }: Omit<DocumentsRouterOptions, 'maxUploadMb'>) {
   const router = Router();
   const requireAuth = createAuthMiddleware(jwtSecret);
@@ -155,6 +161,24 @@ export function createDocumentsRouter({
         res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
         stream.on('error', (err) => next(err));
         stream.pipe(res);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/:id/reprocess',
+    validateParams(documentIdParamSchema),
+    requireDocumentOwner,
+    async (req, res, next) => {
+      try {
+        const document = await reprocessDocumentById(
+          req.user!.id,
+          req.document!.id,
+          queue
+        );
+        res.status(202).json({ document });
       } catch (err) {
         next(err);
       }
