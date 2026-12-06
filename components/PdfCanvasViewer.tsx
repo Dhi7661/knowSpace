@@ -70,6 +70,7 @@ export function PdfCanvasViewer({
   // Load PDF document once per fetched ArrayBuffer
   useEffect(() => {
     let cancelled = false;
+    let loadingTask: { promise: Promise<unknown>; destroy?: () => Promise<void> } | null = null;
     let loadedDoc: PdfDocHandle | null = null;
 
     const load = async () => {
@@ -77,12 +78,14 @@ export function PdfCanvasViewer({
         const pdfjs = await import('pdfjs-dist');
         pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
-        const loadingTask = pdfjs.getDocument({
+        loadingTask = pdfjs.getDocument({
           data: new Uint8Array(pdfBytes.slice(0)),
-        });
+        }) as unknown as { promise: Promise<unknown>; destroy?: () => Promise<void> };
         const doc = (await loadingTask.promise) as unknown as PdfDocHandle;
         if (cancelled) {
-          await doc.destroy().catch(() => undefined);
+          if (loadingTask && typeof loadingTask.destroy === 'function') {
+            await loadingTask.destroy().catch(() => undefined);
+          }
           return;
         }
         loadedDoc = doc;
@@ -101,8 +104,9 @@ export function PdfCanvasViewer({
 
     return () => {
       cancelled = true;
-      if (loadedDoc) {
-        void loadedDoc.destroy().catch(() => undefined);
+      void loadedDoc;
+      if (loadingTask && typeof loadingTask.destroy === 'function') {
+        void Promise.resolve(loadingTask.destroy()).catch(() => undefined);
       }
     };
   }, [pdfBytes]);

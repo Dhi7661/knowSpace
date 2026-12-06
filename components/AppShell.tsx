@@ -296,7 +296,13 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen flex bg-surface text-on-surface">
+    <div
+      className={
+        noMainPadding
+          ? 'min-h-screen lg:h-screen lg:overflow-hidden flex bg-surface text-on-surface'
+          : 'min-h-screen flex bg-surface text-on-surface'
+      }
+    >
       {/* Mobile Drawer */}
       <AnimatePresence>
         {mobileNavOpen && (
@@ -335,9 +341,15 @@ export function AppShell({
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div
+        className={
+          noMainPadding
+            ? 'flex-1 min-w-0 min-h-0 flex flex-col lg:overflow-hidden'
+            : 'flex-1 min-w-0 flex flex-col'
+        }
+      >
         {/* Top Bar */}
-        <header className="h-14 bg-surface-container border-b border-outline-variant px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+        <header className="h-14 shrink-0 bg-surface-container border-b border-outline-variant px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -523,7 +535,7 @@ export function AppShell({
         </header>
 
         {!bannerDismissed && (
-          <div className="bg-moss-tint/60 border-b border-outline-variant px-4 sm:px-6 py-2 flex items-center justify-between gap-3 text-xs text-on-surface-variant">
+          <div className="shrink-0 bg-moss-tint/60 border-b border-outline-variant px-4 sm:px-6 py-2 flex items-center justify-between gap-3 text-xs text-on-surface-variant">
             <p className="min-w-0">
               {isDemoAccount
                 ? 'Public demo account active — sample documents are preloaded. Avoid uploading sensitive or confidential files.'
@@ -545,7 +557,9 @@ export function AppShell({
 
         {/* Main View */}
         {noMainPadding ? (
-          <div className="flex-1 min-w-0 flex flex-col">{children}</div>
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col lg:overflow-hidden">
+            {children}
+          </div>
         ) : (
           <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto flex flex-col gap-6">
             {children}
