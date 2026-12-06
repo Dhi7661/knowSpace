@@ -145,12 +145,118 @@ function DocumentReaderInner({ id }: { id: string }) {
     error?: string;
   } | null>(null);
   const [pdfViewMode, setPdfViewMode] = useState<'pdf' | 'text'>('pdf');
+  const [pdfRetryKey, setPdfRetryKey] = useState(0);
+  const [pdfBlobState, setPdfBlobState] = useState<{
+    docId: string;
+    retryKey: number;
+    blobUrl: string | null;
+    error: string | null;
+  } | null>(null);
   const [highlightedChunkOverride, setHighlightedChunkOverride] = useState<{
     docId: string;
     chunkId: string | null;
   } | null>(null);
 
   const isDocReady = doc?.status === 'READY' || doc?.status === 'Indexed';
+
+  useEffect(() => {
+    if (!doc?.id || doc.fileType !== 'PDF' || !isDocReady || pdfViewMode !== 'pdf') return;
+    let cancelled = false;
+    const controller = new AbortController();
+    let createdUrl: string | null = null;
+    const targetDocId = doc.id;
+    const targetRetryKey = pdfRetryKey;
+
+    const loadPdfBlob = async () => {
+      const maxAttempts = 6;
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        if (cancelled) return;
+        try {
+          const res = await fetch(
+            `/api/documents/${encodeURIComponent(targetDocId)}/file`,
+            {
+              credentials: 'include',
+              headers: { Accept: 'application/pdf' },
+              signal: controller.signal,
+            }
+          );
+
+          const contentType = (res.headers.get('content-type') || '').toLowerCase();
+          if (res.ok && contentType.includes('application/pdf')) {
+            const blob = await res.blob();
+            if (cancelled) return;
+            createdUrl = URL.createObjectURL(blob);
+            setPdfBlobState({
+              docId: targetDocId,
+              retryKey: targetRetryKey,
+              blobUrl: createdUrl,
+              error: null,
+            });
+            return;
+          }
+
+          const shouldRetry =
+            res.status === 502 ||
+            res.status === 503 ||
+            res.status === 504 ||
+            (res.ok && !contentType.includes('application/pdf'));
+          if (!shouldRetry || attempt === maxAttempts) {
+            if (!cancelled) {
+              setPdfBlobState({
+                docId: targetDocId,
+                retryKey: targetRetryKey,
+                blobUrl: null,
+                error:
+                  res.status === 404
+                    ? 'PDF file could not be found on storage.'
+                    : 'Backend is still waking up or returned a non-PDF response.',
+              });
+            }
+            return;
+          }
+        } catch (err) {
+          if (cancelled) return;
+          if (attempt === maxAttempts) {
+            setPdfBlobState({
+              docId: targetDocId,
+              retryKey: targetRetryKey,
+              blobUrl: null,
+              error: err instanceof Error ? err.message : 'Unable to load PDF preview.',
+            });
+            return;
+          }
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, attempt * 2500));
+      }
+    };
+
+    void loadPdfBlob();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [doc?.id, doc?.fileType, isDocReady, pdfViewMode, pdfRetryKey]);
+
+  const activePdfState =
+    pdfBlobState &&
+    pdfBlobState.docId === doc?.id &&
+    pdfBlobState.retryKey === pdfRetryKey
+      ? pdfBlobState
+      : null;
+  const activePdfBlobUrl = activePdfState?.blobUrl ?? null;
+  const activePdfError = activePdfState?.error ?? null;
+  const isPdfLoading = Boolean(
+    doc?.id &&
+      doc.fileType === 'PDF' &&
+      isDocReady &&
+      pdfViewMode === 'pdf' &&
+      !activePdfState
+  );
 
   useEffect(() => {
     if (!doc?.id || !isDocReady) return;
@@ -819,12 +925,61 @@ function DocumentReaderInner({ id }: { id: string }) {
                       </p>
                     </div>
                   )}
-                  <iframe
-                    key={`${doc.id}-pdf-${currentPage}`}
-                    title={doc.title}
-                    src={`/api/documents/${encodeURIComponent(doc.id)}/file#page=${currentPage}`}
-                    className="w-full h-[calc(100vh-12rem)] min-h-[560px] rounded-md border border-outline-variant bg-white"
-                  />
+                  {isPdfLoading ? (
+                    <div className="w-full h-[calc(100vh-12rem)] min-h-[420px] rounded-md border border-outline-variant bg-surface-container flex flex-col items-center justify-center gap-3 p-6 text-center">
+                      <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                      <div className="flex flex-col gap-1">
+                        <p className="text-sm font-medium text-on-surface">
+                          Loading PDF preview...
+                        </p>
+                        <p className="text-xs text-on-surface-variant">
+                          Free backend instances may take up to 30 seconds to wake up on the first request.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPdfViewMode('text')}
+                        className="text-xs font-medium text-primary hover:underline"
+                      >
+                        View extracted text instead
+                      </button>
+                    </div>
+                  ) : activePdfError || !activePdfBlobUrl ? (
+                    <div className="w-full min-h-[320px] rounded-md border border-outline-variant bg-surface-container flex flex-col items-center justify-center gap-3 p-6 text-center">
+                      <AlertCircle className="w-5 h-5 text-error" />
+                      <div className="flex flex-col gap-1 max-w-md">
+                        <p className="text-sm font-medium text-on-surface">
+                          Could not load PDF preview
+                        </p>
+                        <p className="text-xs text-on-surface-variant">
+                          {activePdfError || 'The PDF stream was interrupted.'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setPdfRetryKey((k) => k + 1)}
+                          className="h-8 px-3 rounded bg-primary text-on-primary text-xs font-medium hover:bg-primary-hover"
+                        >
+                          Retry PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPdfViewMode('text')}
+                          className="h-8 px-3 rounded border border-outline-variant bg-surface text-xs text-on-surface hover:bg-moss-tint"
+                        >
+                          Switch to Text view
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <iframe
+                      key={`${doc.id}-pdf-${currentPage}`}
+                      title={doc.title}
+                      src={`${activePdfBlobUrl}#page=${currentPage}`}
+                      className="w-full h-[calc(100vh-12rem)] min-h-[560px] rounded-md border border-outline-variant bg-white"
+                    />
+                  )}
                 </div>
               ) : isChunksLoading ? (
                 <div className="bg-surface-container border border-outline-variant rounded-md p-8 max-w-2xl w-full flex items-center justify-center gap-2 text-xs text-on-surface-variant self-start">
