@@ -11,10 +11,12 @@ import {
   Upload,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { useAuth } from '@/components/AuthProvider';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
 import { DocumentFileGlyph, DocumentStatusBadge } from '@/components/WorkspaceIcon';
 
 export default function DocumentLibraryPage() {
+  const { user } = useAuth();
   const {
     documents,
     documentsLoading,
@@ -309,24 +311,29 @@ export default function DocumentLibraryPage() {
                           >
                             Generate quiz
                           </Link>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              setOpenMenuId(null);
-                              try {
-                                await deleteDocument(doc.id);
-                              } catch (err) {
-                                showToast(
-                                  err instanceof Error ? err.message : 'Unable to delete document.',
-                                  'error'
-                                );
-                              }
-                            }}
-                            className="px-2.5 py-1.5 rounded text-xs text-error hover:bg-error-container text-left flex items-center gap-1.5"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Delete document</span>
-                          </button>
+                          {!(
+                            user?.email === 'demo@knowspace.app' &&
+                            wsName === 'KnowSpace Sample Library'
+                          ) && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setOpenMenuId(null);
+                                try {
+                                  await deleteDocument(doc.id);
+                                } catch (err) {
+                                  showToast(
+                                    err instanceof Error ? err.message : 'Unable to delete document.',
+                                    'error'
+                                  );
+                                }
+                              }}
+                              className="px-2.5 py-1.5 rounded text-xs text-error hover:bg-error-container text-left flex items-center gap-1.5"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete document</span>
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>

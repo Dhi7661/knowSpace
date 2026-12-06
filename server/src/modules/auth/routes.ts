@@ -1,5 +1,6 @@
 import { CookieOptions, Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { assertNotDemoAccountDelete } from '../../lib/demo';
 import { StorageAdapter } from '../../lib/storage';
 import { AUTH_COOKIE_NAME, createAuthMiddleware } from '../../middleware/auth';
 import { validateBody } from '../../middleware/validate';
@@ -84,6 +85,7 @@ export function createAuthRouter({
 
   router.delete('/me', requireAuth, async (req, res, next) => {
     try {
+      assertNotDemoAccountDelete(req.user!.email);
       await deleteUser(req.user!.id, storage);
       res.clearCookie(AUTH_COOKIE_NAME, {
         httpOnly: true,

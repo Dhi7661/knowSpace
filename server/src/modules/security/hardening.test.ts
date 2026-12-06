@@ -262,5 +262,77 @@ describe('M10 Security hardening & multi-tenant retrieval isolation', () => {
       logSpy.mockRestore();
     }
   });
+
+  it('protects demo account deletion and preloaded demo sample library mutations', async () => {
+    const prevDemoEmail = process.env.DEMO_EMAIL;
+    const testDemoEmail = `sec-demo-${Date.now()}@example.com`;
+    process.env.DEMO_EMAIL = testDemoEmail;
+    const demoAgent = request.agent(app);
+
+    try {
+      const reg = await demoAgent
+        .post('/api/auth/register')
+        .set(CSRF)
+        .send({ name: 'Demo Guard', email: testDemoEmail, password: 'password123' });
+      expect(reg.status).toBe(201);
+
+      const sampleWsRes = await demoAgent
+        .post('/api/workspaces')
+        .set(CSRF)
+        .send({ name: 'KnowSpace Sample Library' });
+      expect(sampleWsRes.status).toBe(201);
+      const sampleWsId = sampleWsRes.body.workspace.id as string;
+
+      const sampleDoc = await prisma.document.create({
+        data: {
+          workspaceId: sampleWsId,
+          originalFileName: 'sample.txt',
+          storageKey: 'demo-guard-key.txt',
+          mimeType: 'text/plain',
+          fileSize: 64,
+          sha256: `demo-guard-${Date.now()}`,
+          status: 'READY',
+        },
+      });
+
+      const delAccount = await demoAgent.delete('/api/auth/me').set(CSRF);
+      expect(delAccount.status).toBe(403);
+      expect(delAccount.body.error.code).toBe('FORBIDDEN');
+
+      const patchSampleWs = await demoAgent
+        .patch(`/api/workspaces/${sampleWsId}`)
+        .set(CSRF)
+        .send({ name: 'Renamed Sample' });
+      expect(patchSampleWs.status).toBe(403);
+
+      const delSampleWs = await demoAgent
+        .delete(`/api/workspaces/${sampleWsId}`)
+        .set(CSRF);
+      expect(delSampleWs.status).toBe(403);
+
+      const delSampleDoc = await demoAgent
+        .delete(`/api/documents/${sampleDoc.id}`)
+        .set(CSRF);
+      expect(delSampleDoc.status).toBe(403);
+
+      // Demo users can still create and delete their own custom workspaces
+      const customWsRes = await demoAgent
+        .post('/api/workspaces')
+        .set(CSRF)
+        .send({ name: 'Custom Demo Sandbox' });
+      expect(customWsRes.status).toBe(201);
+      const delCustomWs = await demoAgent
+        .delete(`/api/workspaces/${customWsRes.body.workspace.id}`)
+        .set(CSRF);
+      expect(delCustomWs.status).toBe(204);
+    } finally {
+      if (prevDemoEmail === undefined) {
+        delete process.env.DEMO_EMAIL;
+      } else {
+        process.env.DEMO_EMAIL = prevDemoEmail;
+      }
+      await prisma.user.deleteMany({ where: { email: testDemoEmail } });
+    }
+  });
 });
 

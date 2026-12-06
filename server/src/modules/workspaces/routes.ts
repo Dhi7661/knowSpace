@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { assertNotDemoSampleWorkspaceMutation } from '../../lib/demo';
 import { StorageAdapter } from '../../lib/storage';
 import { createAuthMiddleware } from '../../middleware/auth';
 import { requireWorkspaceOwner } from '../../middleware/ownership';
@@ -61,6 +62,7 @@ export function createWorkspacesRouter(jwtSecret: string, storage?: StorageAdapt
     validateBody(updateWorkspaceSchema),
     async (req, res, next) => {
       try {
+        assertNotDemoSampleWorkspaceMutation(req.user!.email, req.workspace!.name);
         const workspace = await updateWorkspace(req.user!.id, req.workspace!.id, req.body);
         res.status(200).json({ workspace });
       } catch (err) {
@@ -75,6 +77,7 @@ export function createWorkspacesRouter(jwtSecret: string, storage?: StorageAdapt
     requireWorkspaceOwner,
     async (req, res, next) => {
       try {
+        assertNotDemoSampleWorkspaceMutation(req.user!.email, req.workspace!.name);
         await deleteWorkspace(req.user!.id, req.workspace!.id, storage);
         res.status(204).send();
       } catch (err) {
