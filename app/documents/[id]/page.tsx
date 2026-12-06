@@ -937,7 +937,7 @@ function DocumentReaderInner({ id }: { id: string }) {
                           Loading PDF preview...
                         </p>
                         <p className="text-xs text-on-surface-variant">
-                          Free backend instances may take up to 30 seconds to wake up on the first request.
+                          Preparing document pages...
                         </p>
                       </div>
                       <button
