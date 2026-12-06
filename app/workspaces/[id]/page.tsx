@@ -200,7 +200,17 @@ export default function WorkspaceDetailsPage({
               <span>Reprocess</span>
             </button>
           )}
-          {!isProtectedDemoSample && (
+          {isProtectedDemoSample ? (
+            <button
+              type="button"
+              disabled
+              title="Prohibited in the shared demo account"
+              className="px-2.5 py-1.5 rounded text-xs text-on-surface-variant opacity-60 cursor-not-allowed text-left flex items-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete (prohibited in demo)</span>
+            </button>
+          ) : (
             <button
               type="button"
               onClick={async () => {
@@ -252,38 +262,46 @@ export default function WorkspaceDetailsPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!isProtectedDemoSample && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setRenameName(workspace.name);
-                  setRenameDesc(
-                    workspace.description === 'No description provided.'
-                      ? ''
-                      : workspace.description
-                  );
-                  setRenameOpen((p) => !p);
-                  setConfirmDeleteOpen(false);
-                }}
-                className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-moss-tint whitespace-nowrap"
-              >
-                <Pencil className="w-4 h-4" />
-                <span>Rename</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmDeleteOpen((p) => !p);
-                  setRenameOpen(false);
-                }}
-                className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-error hover:bg-error-container whitespace-nowrap"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Delete</span>
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            disabled={isProtectedDemoSample}
+            title={
+              isProtectedDemoSample
+                ? 'Renaming is prohibited for the shared demo library'
+                : undefined
+            }
+            onClick={() => {
+              setRenameName(workspace.name);
+              setRenameDesc(
+                workspace.description === 'No description provided.'
+                  ? ''
+                  : workspace.description
+              );
+              setRenameOpen((p) => !p);
+              setConfirmDeleteOpen(false);
+            }}
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-moss-tint disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            <Pencil className="w-4 h-4" />
+            <span>Rename</span>
+          </button>
+          <button
+            type="button"
+            disabled={isProtectedDemoSample}
+            title={
+              isProtectedDemoSample
+                ? 'Deleting is prohibited for the shared demo library'
+                : undefined
+            }
+            onClick={() => {
+              setConfirmDeleteOpen((p) => !p);
+              setRenameOpen(false);
+            }}
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-error hover:bg-error-container disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Delete</span>
+          </button>
           <button
             type="button"
             onClick={() => setNewFolderOpen((p) => !p)}
@@ -302,6 +320,15 @@ export default function WorkspaceDetailsPage({
           </button>
         </div>
       </section>
+
+      {isProtectedDemoSample && (
+        <div className="px-4 py-2.5 rounded-md bg-moss-tint/60 border border-outline-variant text-xs text-on-surface-variant">
+          <strong>Demo protection active:</strong> Renaming or deleting{' '}
+          <span className="font-medium text-on-surface">KnowSpace Sample Library</span> and its
+          preloaded documents is prohibited in the shared demo account. Create a new workspace or
+          personal account to test editing and deletion.
+        </div>
+      )}
 
       {actionError && (
         <div className="p-3 rounded bg-error-container text-xs text-on-error-container">

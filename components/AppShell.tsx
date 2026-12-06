@@ -538,7 +538,7 @@ export function AppShell({
           <div className="shrink-0 bg-moss-tint/60 border-b border-outline-variant px-4 sm:px-6 py-2 flex items-center justify-between gap-3 text-xs text-on-surface-variant">
             <p className="min-w-0">
               {isDemoAccount
-                ? 'Public demo account active — sample documents are preloaded. Avoid uploading sensitive or confidential files.'
+                ? 'Public demo account active — deleting this account or the preloaded KnowSpace Sample Library is prohibited. Avoid uploading confidential files.'
                 : 'Public demo environment — document text is processed via Google Gemini API. Avoid uploading confidential files.'}{' '}
               <Link href="/privacy" className="text-primary font-medium underline hover:text-primary-hover">
                 Privacy Policy
