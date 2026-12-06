@@ -4,8 +4,8 @@ import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { loadEnv } from './config/env';
 import { prisma } from './lib/prisma';
-import { createStorageAdapter } from './lib/storage';
-import { createGeminiEmbeddingClient } from './ai/embeddings';
+import { StorageAdapter, createStorageAdapter } from './lib/storage';
+import { EmbeddingClient, createGeminiEmbeddingClient } from './ai/embeddings';
 import { processDocument } from './modules/ingestion/worker';
 
 const BCRYPT_ROUNDS = 12;
@@ -123,44 +123,42 @@ async function loadSeedDocuments(): Promise<SeedDocSpec[]> {
   return loaded;
 }
 
-async function main() {
-  const env = loadEnv();
-  const demoEmail = (process.env.DEMO_EMAIL || 'demo@knowspace.app').trim().toLowerCase();
-  const demoPassword = process.env.DEMO_PASSWORD || 'KnowSpaceDemo123!';
-  const demoName = (process.env.DEMO_NAME || 'KnowSpace Demo').trim();
+export interface DemoSeedOptions {
+  storage: StorageAdapter;
+  embeddings: EmbeddingClient;
+  demoEmail?: string;
+  demoPassword?: string;
+  demoName?: string;
+}
 
-  const storage = createStorageAdapter({
-    uploadDir: env.UPLOAD_DIR,
-    s3Endpoint: env.S3_ENDPOINT,
-    s3Bucket: env.S3_BUCKET,
-    s3AccessKeyId: env.S3_ACCESS_KEY_ID,
-    s3SecretAccessKey: env.S3_SECRET_ACCESS_KEY,
-  });
-
-  const embeddings = createGeminiEmbeddingClient({
-    apiKey: env.GEMINI_API_KEY,
-    model: env.GEMINI_EMBEDDING_MODEL,
-    dimensions: env.EMBEDDING_DIMENSIONS,
-  });
+export async function ensureDemoSeeded({
+  storage,
+  embeddings,
+  demoEmail = process.env.DEMO_EMAIL || 'demo@knowspace.app',
+  demoPassword = process.env.DEMO_PASSWORD || 'KnowSpaceDemo123!',
+  demoName = process.env.DEMO_NAME || 'KnowSpace Demo',
+}: DemoSeedOptions): Promise<void> {
+  const normalizedEmail = demoEmail.trim().toLowerCase();
+  const normalizedName = demoName.trim();
 
   let user = await prisma.user.findUnique({
-    where: { email: demoEmail },
+    where: { email: normalizedEmail },
     select: { id: true, email: true, name: true },
   });
 
   if (!user) {
     const passwordHash = await bcrypt.hash(demoPassword, BCRYPT_ROUNDS);
-    user = await prisma.user.create({
-      data: {
-        name: demoName,
-        email: demoEmail,
+    user = await prisma.user.upsert({
+      where: { email: normalizedEmail },
+      update: {},
+      create: {
+        name: normalizedName,
+        email: normalizedEmail,
         passwordHash,
       },
       select: { id: true, email: true, name: true },
     });
-    console.log(`Created demo user: ${user.email}`);
-  } else {
-    console.log(`Found existing demo user: ${user.email}`);
+    console.log(`Seeded demo user: ${user.email}`);
   }
 
   let workspace = await prisma.workspace.findFirst({
@@ -177,9 +175,7 @@ async function main() {
       },
       select: { id: true, name: true },
     });
-    console.log(`Created workspace: ${workspace.name}`);
-  } else {
-    console.log(`Found existing workspace: ${workspace.name}`);
+    console.log(`Seeded demo workspace: ${workspace.name}`);
   }
 
   const docs = await loadSeedDocuments();
@@ -194,8 +190,7 @@ async function main() {
       select: { id: true, status: true, storageKey: true },
     });
 
-    if (existing && existing.status === 'READY') {
-      console.log(`Skipped (already READY): ${docSpec.originalFileName}`);
+    if (existing && existing.status !== 'FAILED') {
       continue;
     }
 
@@ -212,7 +207,7 @@ async function main() {
       });
       await storage.delete(existing.storageKey).catch(() => undefined);
       documentId = existing.id;
-      console.log(`Re-processing ${docSpec.originalFileName} (${documentId})...`);
+      console.log(`Re-processing demo document ${docSpec.originalFileName} (${documentId})...`);
     } else {
       const storageKey = await storage.save(docSpec.buffer, docSpec.originalFileName);
       const created = await prisma.document.create({
@@ -228,7 +223,7 @@ async function main() {
         select: { id: true },
       });
       documentId = created.id;
-      console.log(`Uploaded ${docSpec.originalFileName} (${documentId}), indexing...`);
+      console.log(`Uploaded demo document ${docSpec.originalFileName} (${documentId}), indexing...`);
     }
 
     await processDocument(documentId, { storage, embeddings });
@@ -245,12 +240,34 @@ async function main() {
   }
 }
 
-main()
-  .catch((err) => {
-    console.error('Seed failed:', err instanceof Error ? err.message : err);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
+async function main() {
+  const env = loadEnv();
+  const storage = createStorageAdapter({
+    uploadDir: env.UPLOAD_DIR,
+    s3Endpoint: env.S3_ENDPOINT,
+    s3Bucket: env.S3_BUCKET,
+    s3AccessKeyId: env.S3_ACCESS_KEY_ID,
+    s3SecretAccessKey: env.S3_SECRET_ACCESS_KEY,
   });
+
+  const embeddings = createGeminiEmbeddingClient({
+    apiKey: env.GEMINI_API_KEY,
+    model: env.GEMINI_EMBEDDING_MODEL,
+    dimensions: env.EMBEDDING_DIMENSIONS,
+  });
+
+  await ensureDemoSeeded({ storage, embeddings });
+  console.log('Demo seed check complete.');
+}
+
+if (require.main === module) {
+  main()
+    .catch((err) => {
+      console.error('Seed failed:', err instanceof Error ? err.message : err);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}
 
