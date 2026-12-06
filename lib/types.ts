@@ -239,8 +239,17 @@ export interface UsageMetrics {
   totalQuestionsDelta: string;
   documentsUploaded: number;
   pagesIndexed: number;
+  storageMb?: number;
   aiToolRuns: number;
   summariesCount: number;
   quizzesCount: number;
+  inputTokens?: number;
+  outputTokens?: number;
   dailyQuestions: { day: string; count: number }[];
+  byWorkspace?: {
+    workspaceId: string;
+    name: string;
+    storageMb: number;
+    documentCount: number;
+  }[];
 }

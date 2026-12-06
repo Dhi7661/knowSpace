@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FolderPlus, Pin, PinOff, Search, Users } from 'lucide-react';
+import { FolderPlus, Pin, PinOff, Search } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
 import { WorkspaceGlyph } from '@/components/WorkspaceIcon';
@@ -19,7 +19,6 @@ export default function WorkspacesOverviewPage() {
   } = useKnowSpace();
 
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'All' | 'Shared' | 'Private'>('All');
   const [sortBy, setSortBy] = useState<'recent' | 'name' | 'docs'>('recent');
 
   const docCountMap = useMemo(() => {
@@ -30,25 +29,16 @@ export default function WorkspacesOverviewPage() {
     return map;
   }, [documents]);
 
-  const counts = useMemo(() => {
-    return {
-      All: workspaces.length,
-      Shared: workspaces.filter((w) => w.visibility === 'Shared').length,
-      Private: workspaces.filter((w) => w.visibility === 'Private').length,
-    };
-  }, [workspaces]);
-
   const filteredWorkspaces = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = workspaces.filter((w) => {
-      if (tab !== 'All' && w.visibility !== tab) return false;
       if (!q) return true;
       return (
         w.name.toLowerCase().includes(q) || w.description.toLowerCase().includes(q)
       );
     });
 
-      return [...list].sort((a, b) => {
+    return [...list].sort((a, b) => {
       if (sortBy === 'name') return a.name.localeCompare(b.name);
       if (sortBy === 'docs') {
         const docsB = b.documentCount ?? docCountMap[b.id] ?? 0;
@@ -57,7 +47,7 @@ export default function WorkspacesOverviewPage() {
       }
       return b.sortTimestamp - a.sortTimestamp;
     });
-  }, [workspaces, query, tab, sortBy, docCountMap]);
+  }, [workspaces, query, sortBy, docCountMap]);
 
   const pinnedWorkspaces = useMemo(
     () => workspaces.filter((w) => w.pinned),
@@ -73,7 +63,7 @@ export default function WorkspacesOverviewPage() {
             Workspaces
           </h1>
           <p className="text-sm text-on-surface-variant">
-            Organize research collections, shared reports, and private study notes.
+            Organize research collections and private document workspaces.
           </p>
         </div>
         <button
@@ -87,27 +77,7 @@ export default function WorkspacesOverviewPage() {
       </section>
 
       {/* Filter & Search Bar */}
-      <section className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 rounded bg-surface-container border border-outline-variant self-start">
-          {(['All', 'Shared', 'Private'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={`px-3 py-1 rounded-sm text-xs font-medium whitespace-nowrap transition-colors ${
-                tab === t
-                  ? 'bg-primary text-on-primary'
-                  : 'text-on-surface-variant hover:text-on-surface hover:bg-moss-tint'
-              }`}
-            >
-              {t}{' '}
-              <span className="font-mono text-[11px] opacity-80 tabular-nums">
-                ({counts[t]})
-              </span>
-            </button>
-          ))}
-        </div>
-
+      <section className="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <div className="relative flex items-center">
             <Search className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
@@ -175,15 +145,9 @@ export default function WorkspacesOverviewPage() {
                 </div>
 
                 <div className="pt-3 border-t border-outline-variant flex items-center justify-between gap-3 text-xs text-on-surface-variant">
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono tabular-nums text-on-surface">
-                      {ws.documentCount ?? docCountMap[ws.id] ?? 0} documents
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5" />
-                      {ws.visibility} ({ws.memberCount})
-                    </span>
-                  </div>
+                  <span className="font-mono tabular-nums text-on-surface">
+                    {ws.documentCount ?? docCountMap[ws.id] ?? 0} documents
+                  </span>
                   <span className="font-mono text-[11px]">Updated {ws.updatedLabel}</span>
                 </div>
               </div>
@@ -204,11 +168,8 @@ export default function WorkspacesOverviewPage() {
         </div>
 
         <div className="hidden md:grid grid-cols-12 gap-3 px-5 py-2.5 bg-surface-container-high border-b border-outline-variant">
-          <span className="col-span-5 text-[11px] font-medium text-on-surface-variant uppercase">
+          <span className="col-span-7 text-[11px] font-medium text-on-surface-variant uppercase">
             Workspace
-          </span>
-          <span className="col-span-2 text-[11px] font-medium text-on-surface-variant uppercase">
-            Visibility
           </span>
           <span className="col-span-2 text-[11px] font-medium text-on-surface-variant uppercase">
             Documents
@@ -249,7 +210,7 @@ export default function WorkspacesOverviewPage() {
                 key={ws.id}
                 className="px-5 py-3.5 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center hover:bg-moss-tint transition-colors"
               >
-                <div className="md:col-span-5 flex items-center gap-3 min-w-0">
+                <div className="md:col-span-7 flex items-center gap-3 min-w-0">
                   <div className="w-8 h-8 rounded bg-moss-tint border border-outline-variant text-primary flex items-center justify-center shrink-0">
                     <WorkspaceGlyph icon={ws.icon} className="w-4 h-4" />
                   </div>
@@ -264,12 +225,6 @@ export default function WorkspacesOverviewPage() {
                       {ws.description}
                     </p>
                   </div>
-                </div>
-
-                <div className="md:col-span-2">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-sm bg-surface border border-outline-variant text-xs text-on-surface-variant">
-                    {ws.visibility}
-                  </span>
                 </div>
 
                 <div className="md:col-span-2">

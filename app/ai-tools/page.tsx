@@ -65,16 +65,22 @@ export default function AIToolsHubPage() {
           </div>
 
           {/* Document Comparison (5 cols) */}
-          {FEATURES.compare && (
           <div className="lg:col-span-5 bg-surface-container border border-outline-variant rounded-md p-6 flex flex-col justify-between gap-5">
             <div className="flex items-start gap-3.5">
               <div className="w-10 h-10 rounded bg-accent-tint border border-aged-brass text-on-accent flex items-center justify-center shrink-0">
                 <GitCompareArrows className="w-5 h-5" />
               </div>
               <div className="flex flex-col gap-1">
-                <h3 className="font-headline text-base font-semibold text-on-surface">
-                  Document Comparison
-                </h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-headline text-base font-semibold text-on-surface">
+                    Document Comparison
+                  </h3>
+                  {!FEATURES.compare && (
+                    <span className="px-2 py-0.5 rounded-sm bg-moss-tint border border-outline-variant font-mono text-[10px] uppercase text-on-surface-variant">
+                      Coming soon
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm text-on-surface-variant text-pretty">
                   Compare a baseline plan against actual results to surface metric deltas and key shifts.
                 </p>
@@ -84,16 +90,24 @@ export default function AIToolsHubPage() {
               <span className="font-mono text-xs text-on-surface-variant">
                 Delta matrix · 2 docs
               </span>
-              <Link
-                href="/ai-tools/compare"
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded bg-surface border border-outline-variant text-on-surface text-[13px] font-medium hover:bg-moss-tint whitespace-nowrap"
-              >
-                <span>Compare docs</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+              {FEATURES.compare ? (
+                <Link
+                  href="/ai-tools/compare"
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded bg-surface border border-outline-variant text-on-surface text-[13px] font-medium hover:bg-moss-tint whitespace-nowrap"
+                >
+                  <span>Compare docs</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              ) : (
+                <Link
+                  href="/ai-tools/compare"
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded bg-surface border border-outline-variant text-on-surface-variant text-[13px] font-medium hover:bg-moss-tint whitespace-nowrap"
+                >
+                  <span>Coming soon</span>
+                </Link>
+              )}
             </div>
           </div>
-          )}
         </div>
       </section>
 
@@ -128,30 +142,44 @@ export default function AIToolsHubPage() {
           </div>
 
           {/* Flashcards */}
-          {FEATURES.flashcards && (
           <div className="bg-surface-container border border-outline-variant rounded-md p-5 flex items-center justify-between gap-4">
             <div className="flex items-start gap-3 min-w-0">
               <div className="w-9 h-9 rounded bg-moss-tint border border-outline-variant text-primary flex items-center justify-center shrink-0">
                 <Layers className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h3 className="font-title text-sm font-semibold text-on-surface">
-                  Flashcards
-                </h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-title text-sm font-semibold text-on-surface">
+                    Flashcards
+                  </h3>
+                  {!FEATURES.flashcards && (
+                    <span className="px-2 py-0.5 rounded-sm bg-moss-tint border border-outline-variant font-mono text-[10px] uppercase text-on-surface-variant">
+                      Coming soon
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-on-surface-variant mt-0.5 text-pretty">
                   Generate active-recall decks and track concepts needing revision.
                 </p>
               </div>
             </div>
-            <Link
-              href="/ai-tools/flashcards"
-              className="h-9 px-3.5 rounded border border-outline-variant bg-surface text-xs font-medium text-on-surface hover:bg-moss-tint inline-flex items-center gap-1 whitespace-nowrap shrink-0"
-            >
-              <span>Open deck</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            {FEATURES.flashcards ? (
+              <Link
+                href="/ai-tools/flashcards"
+                className="h-9 px-3.5 rounded border border-outline-variant bg-surface text-xs font-medium text-on-surface hover:bg-moss-tint inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <span>Open deck</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            ) : (
+              <Link
+                href="/ai-tools/flashcards"
+                className="h-9 px-3.5 rounded border border-outline-variant bg-surface text-xs font-medium text-on-surface-variant hover:bg-moss-tint inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <span>Coming soon</span>
+              </Link>
+            )}
           </div>
-          )}
         </div>
       </section>
 

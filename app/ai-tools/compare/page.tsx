@@ -1,29 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
-import { GitCompareArrows } from 'lucide-react';
+import React from 'react';
+import Link from 'next/link';
+import { ArrowLeft, GitCompareArrows } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { AiUnavailable } from '@/components/AiUnavailable';
-import { useKnowSpace } from '@/components/KnowSpaceProvider';
 
 export default function DocumentComparisonPage() {
-  const {
-    documents,
-    aiSettings,
-    comparisonResult,
-    setComparisonResult,
-    recordToolRun,
-  } = useKnowSpace();
-
-  const [docAId, setDocAId] = useState(comparisonResult.docAId || 'doc-q3-strategy');
-  const [docBId, setDocBId] = useState(comparisonResult.docBId || 'doc-market-research');
-  const [isComparing, setIsComparing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleCompare = (e: React.FormEvent) => {
-    e.preventDefault();
-  };
-
   return (
     <AppShell
       breadcrumbs={[
@@ -31,76 +13,43 @@ export default function DocumentComparisonPage() {
         { label: 'Document Comparison' },
       ]}
     >
-      <section className="pb-4 border-b border-outline-variant">
-        <h1 className="font-headline text-xl font-semibold text-on-surface tracking-tight">
-          Document Comparison
-        </h1>
-        <p className="text-sm text-on-surface-variant">
-          Analyze similarities, strategic shifts, and quantitative deltas across two documents.
-        </p>
+      <section className="pb-4 border-b border-outline-variant flex items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="font-headline text-xl font-semibold text-on-surface tracking-tight">
+              Document Comparison
+            </h1>
+            <span className="px-2 py-0.5 rounded-sm bg-moss-tint border border-outline-variant font-mono text-[11px] uppercase text-on-surface-variant">
+              Coming soon
+            </span>
+          </div>
+          <p className="text-sm text-on-surface-variant mt-0.5">
+            Analyze similarities, strategic shifts, and quantitative deltas across two documents.
+          </p>
+        </div>
       </section>
 
-      {/* Selector Bar */}
-      <form
-        onSubmit={handleCompare}
-        className="bg-surface-container border border-outline-variant rounded-md p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
-      >
-        <label className="md:col-span-4 flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-on-surface-variant">
-            Baseline document (A)
-          </span>
-          <select
-            value={docAId}
-            onChange={(e) => setDocAId(e.target.value)}
-            className="h-9 px-3 rounded bg-surface border border-outline-variant text-sm text-on-surface"
-          >
-            {documents.map((doc) => (
-              <option key={doc.id} value={doc.id}>
-                {doc.title}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="md:col-span-4 flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-on-surface-variant">
-            Comparison document (B)
-          </span>
-          <select
-            value={docBId}
-            onChange={(e) => setDocBId(e.target.value)}
-            className="h-9 px-3 rounded bg-surface border border-outline-variant text-sm text-on-surface"
-          >
-            {documents.map((doc) => (
-              <option key={doc.id} value={doc.id}>
-                {doc.title}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="md:col-span-4 flex justify-end">
-          <button
-            type="submit"
-            disabled={isComparing || docAId === docBId}
-            className="w-full md:w-auto h-9 px-5 rounded bg-primary text-on-primary text-sm font-medium hover:bg-primary-hover disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap"
-          >
-            <GitCompareArrows className="w-4 h-4" />
-            <span>{isComparing ? 'Comparing...' : 'Compare documents'}</span>
-          </button>
+      <div className="bg-surface-container border border-outline-variant rounded-md p-8 max-w-xl flex flex-col gap-3">
+        <div className="w-10 h-10 rounded bg-accent-tint border border-aged-brass text-on-accent flex items-center justify-center">
+          <GitCompareArrows className="w-5 h-5" />
         </div>
-
-        {docAId === docBId && (
-          <p className="md:col-span-12 text-xs text-warning">
-            Choose two different documents to run a comparison.
-          </p>
-        )}
-        {error && (
-          <p className="md:col-span-12 text-xs text-error">{error}</p>
-        )}
-      </form>
-
-      <AiUnavailable />
+        <h2 className="font-headline text-base font-semibold text-on-surface">
+          Document Comparison is planned for a future release
+        </h2>
+        <p className="text-sm text-on-surface-variant leading-relaxed">
+          Multi-document delta analysis is on the v2 roadmap. In the meantime, you can use
+          workspace-wide Citation Chat, Document Summarizer, and Quiz Generator across your uploaded files.
+        </p>
+        <div className="pt-2">
+          <Link
+            href="/ai-tools"
+            className="inline-flex items-center gap-1.5 h-9 px-4 rounded border border-outline-variant bg-surface text-xs font-medium text-on-surface hover:bg-moss-tint"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to AI Tools</span>
+          </Link>
+        </div>
+      </div>
     </AppShell>
   );
 }

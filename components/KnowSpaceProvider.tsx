@@ -20,7 +20,6 @@ import {
 } from '@/lib/types';
 import {
   INITIAL_ACCOUNT_SETTINGS,
-  INITIAL_ACTIVITIES,
   INITIAL_AI_SETTINGS,
   INITIAL_BOOKMARKS,
   INITIAL_COMPARISON,
@@ -28,8 +27,6 @@ import {
   INITIAL_NOTES,
   INITIAL_QUIZ,
   INITIAL_SUMMARY,
-  INITIAL_TOOL_OUTPUTS,
-  INITIAL_USAGE,
 } from '@/lib/seed-data';
 import {
   ApiChat,
@@ -54,6 +51,7 @@ import {
   listWorkspaces,
   updateWorkspace as updateWorkspaceApi,
 } from '@/lib/api/workspaces';
+import { getUsageSummary } from '@/lib/api/usage';
 import { useAuth } from './AuthProvider';
 
 const STORAGE_KEY = 'knowspace_state_v1';
@@ -95,6 +93,8 @@ interface KnowSpaceContextValue extends PersistedState {
   chatsLoading: boolean;
   chatsError: string | null;
   refreshChats: () => Promise<void>;
+  usageLoading: boolean;
+  refreshUsage: () => Promise<void>;
   loadChatMessages: (chatId: string) => Promise<ChatMessage[]>;
   setChatThreadMessages: (
     chatId: string,
@@ -184,6 +184,21 @@ interface KnowSpaceContextValue extends PersistedState {
   resetDemoWorkspaceData: () => void;
 }
 
+const EMPTY_USAGE: UsageMetrics = {
+  totalQuestionsAsked: 0,
+  totalQuestionsDelta: '0 in last 7d',
+  documentsUploaded: 0,
+  pagesIndexed: 0,
+  storageMb: 0,
+  aiToolRuns: 0,
+  summariesCount: 0,
+  quizzesCount: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  dailyQuestions: [],
+  byWorkspace: [],
+};
+
 const DEFAULT_PERSISTED_STATE: LocalPersistedState = {
   notes: INITIAL_NOTES,
   bookmarks: INITIAL_BOOKMARKS,
@@ -191,11 +206,11 @@ const DEFAULT_PERSISTED_STATE: LocalPersistedState = {
   quizSession: INITIAL_QUIZ,
   flashcardDecks: INITIAL_FLASHCARD_DECKS,
   comparisonResult: INITIAL_COMPARISON,
-  toolOutputs: INITIAL_TOOL_OUTPUTS,
-  activities: INITIAL_ACTIVITIES,
+  toolOutputs: [],
+  activities: [],
   aiSettings: INITIAL_AI_SETTINGS,
   accountSettings: INITIAL_ACCOUNT_SETTINGS,
-  usage: INITIAL_USAGE,
+  usage: EMPTY_USAGE,
 };
 
 const NOT_FOUND_ANSWER = "I couldn't find this in the documents in this workspace.";
@@ -327,6 +342,8 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
   const [chats, setChats] = useState<ChatThread[]>([]);
   const [chatsLoading, setChatsLoading] = useState(false);
   const [chatsError, setChatsError] = useState<string | null>(null);
+  const [usage, setUsage] = useState<UsageMetrics>(EMPTY_USAGE);
+  const [usageLoading, setUsageLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -417,6 +434,22 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
     await refreshChatsForWorkspaces(workspaces);
   }, [refreshChatsForWorkspaces, workspaces]);
 
+  const refreshUsage = useCallback(async () => {
+    if (!user) {
+      setUsage(EMPTY_USAGE);
+      return;
+    }
+    setUsageLoading(true);
+    try {
+      const data = await getUsageSummary();
+      setUsage(data.usage);
+    } catch {
+      // Keep existing usage metrics if transient error occurs
+    } finally {
+      setUsageLoading(false);
+    }
+  }, [user]);
+
   const loadChatMessages = useCallback(async (chatId: string): Promise<ChatMessage[]> => {
     const data = await listChatMessagesApi(chatId);
     const mapped = data.messages.map(mapApiChatMessage);
@@ -501,6 +534,13 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
       .finally(() => {
         if (!cancelled) setDocumentsLoading(false);
       });
+    getUsageSummary()
+      .then((data) => {
+        if (!cancelled) {
+          setUsage(data.usage);
+        }
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -533,11 +573,17 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
             workspaces: _ignoredWs,
             documents: _ignoredDocs,
             chats: _ignoredChats,
+            usage: _ignoredUsage,
+            toolOutputs: _ignoredToolOutputs,
+            activities: _ignoredActivities,
             ...rest
           } = parsed;
           void _ignoredWs;
           void _ignoredDocs;
           void _ignoredChats;
+          void _ignoredUsage;
+          void _ignoredToolOutputs;
+          void _ignoredActivities;
           setState((prev) => ({
             ...prev,
             ...rest,
@@ -676,9 +722,10 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
       await deleteWorkspaceApi(workspaceId);
       setWorkspaces((prev) => prev.filter((ws) => ws.id !== workspaceId));
       setDocuments((prev) => prev.filter((d) => d.workspaceId !== workspaceId));
+      void refreshUsage();
       showToast('Workspace deleted', 'info');
     },
-    [showToast]
+    [refreshUsage, showToast]
   );
 
   const togglePinWorkspace = useCallback((workspaceId: string) => {
@@ -728,9 +775,10 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         )
       );
       showToast(`Uploaded "${mapped.title}" (queued)`);
+      void refreshUsage();
       return mapped;
     },
-    [showToast]
+    [refreshUsage, showToast]
   );
 
   const addDocument = useCallback(
@@ -783,8 +831,9 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         );
       }
       showToast('Document deleted', 'info');
+      void refreshUsage();
     },
-    [documents, showToast]
+    [documents, refreshUsage, showToast]
   );
 
   const createChatThread = useCallback(
@@ -1034,18 +1083,11 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           toolOutputs: [output, ...prev.toolOutputs.slice(0, 11)],
           activities: [act, ...prev.activities.slice(0, 14)],
-          usage: {
-            ...prev.usage,
-            aiToolRuns: prev.usage.aiToolRuns + 1,
-            summariesCount:
-              type === 'Summary' ? prev.usage.summariesCount + 1 : prev.usage.summariesCount,
-            quizzesCount:
-              type === 'Quiz' ? prev.usage.quizzesCount + 1 : prev.usage.quizzesCount,
-          },
         };
       });
+      void refreshUsage();
     },
-    []
+    [refreshUsage]
   );
 
   const recordQuestionAsked = useCallback(
@@ -1060,23 +1102,14 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
           timeLabel: 'Just now',
           href: `/documents/${docId}`,
         };
-        const updatedDaily = prev.usage.dailyQuestions.map((item, idx) =>
-          idx === prev.usage.dailyQuestions.length - 1
-            ? { ...item, count: item.count + 1 }
-            : item
-        );
         return {
           ...prev,
           activities: [act, ...prev.activities.slice(0, 14)],
-          usage: {
-            ...prev.usage,
-            totalQuestionsAsked: prev.usage.totalQuestionsAsked + 1,
-            dailyQuestions: updatedDaily,
-          },
         };
       });
+      void refreshUsage();
     },
-    []
+    [refreshUsage]
   );
 
   const saveAISettings = useCallback(
@@ -1141,6 +1174,9 @@ export function KnowSpaceProvider({ children }: { children: React.ReactNode }) {
         chatsLoading: user ? chatsLoading : false,
         chatsError: user ? chatsError : null,
         refreshChats,
+        usage: user ? usage : EMPTY_USAGE,
+        usageLoading: user ? usageLoading : false,
+        refreshUsage,
         loadChatMessages,
         setChatThreadMessages,
         hydrated,
