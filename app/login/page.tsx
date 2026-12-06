@@ -8,6 +8,9 @@ import { login } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/types';
 import { useAuth } from '@/components/AuthProvider';
 
+const DEMO_EMAIL = 'demo@knowspace.app';
+const DEMO_PASSWORD = 'KnowSpaceDemo123!';
+
 export default function LoginPage() {
   const router = useRouter();
   const { setUser } = useAuth();
@@ -16,14 +19,13 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const performLogin = async (loginEmail: string, loginPassword: string) => {
     if (isSubmitting) return;
     setError(null);
     setIsSubmitting(true);
 
     try {
-      const data = await login({ email: email.trim(), password });
+      const data = await login({ email: loginEmail.trim(), password: loginPassword });
       setUser(data.user);
       router.replace('/');
     } catch (err) {
@@ -33,6 +35,17 @@ export default function LoginPage() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await performLogin(email, password);
+  };
+
+  const handleDemoLogin = async () => {
+    setEmail(DEMO_EMAIL);
+    setPassword(DEMO_PASSWORD);
+    await performLogin(DEMO_EMAIL, DEMO_PASSWORD);
   };
 
   return (
@@ -94,10 +107,34 @@ export default function LoginPage() {
           </button>
         </form>
 
+        <div className="rounded border border-outline-variant bg-surface p-4 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-on-surface">Public demo account</span>
+            <span className="font-mono text-[11px] text-on-surface-variant">Sample docs ready</span>
+          </div>
+          <p className="text-xs text-on-surface-variant leading-relaxed">
+            Email: <code className="text-on-surface">{DEMO_EMAIL}</code>
+            <br />
+            Password: <code className="text-on-surface">{DEMO_PASSWORD}</code>
+          </p>
+          <button
+            type="button"
+            onClick={handleDemoLogin}
+            disabled={isSubmitting}
+            className="h-9 px-3 rounded border border-outline-variant bg-surface-container text-xs font-medium text-on-surface hover:bg-moss-tint disabled:opacity-50"
+          >
+            Sign in with demo account
+          </button>
+        </div>
+
         <p className="text-xs text-on-surface-variant text-center">
           Don&apos;t have an account?{' '}
           <Link href="/register" className="text-primary font-medium hover:underline">
             Create one
+          </Link>
+          {' · '}
+          <Link href="/privacy" className="text-on-surface-variant hover:text-on-surface underline">
+            Privacy
           </Link>
         </p>
       </div>

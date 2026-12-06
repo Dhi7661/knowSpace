@@ -4,7 +4,8 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { usePathname, useRouter } from 'next/navigation';
 import { AuthUser, deleteAccount, getMe, logout } from '@/lib/api/auth';
 
-const PUBLIC_ROUTES = new Set(['/login', '/register']);
+const PUBLIC_ROUTES = new Set(['/login', '/register', '/privacy']);
+const GUEST_ONLY_ROUTES = new Set(['/login', '/register']);
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -52,15 +53,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const isPublic = PUBLIC_ROUTES.has(pathname);
+  const isGuestOnly = GUEST_ONLY_ROUTES.has(pathname);
 
   useEffect(() => {
     if (loading) return;
     if (!user && !isPublic) {
       router.replace('/login');
-    } else if (user && isPublic) {
+    } else if (user && isGuestOnly) {
       router.replace('/');
     }
-  }, [loading, user, isPublic, router]);
+  }, [loading, user, isPublic, isGuestOnly, router]);
 
   const logoutUser = useCallback(async () => {
     await logout();
