@@ -704,15 +704,15 @@ function DocumentReaderInner({ id }: { id: string }) {
         ))}
       </div>
 
-      <div className="flex-1 min-w-0 flex flex-col lg:flex-row">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden">
         {/* CENTER AREA: Document Reader */}
         <section
           className={`${
             mobilePanel === 'doc' ? 'flex' : 'hidden lg:flex'
-          } flex-1 min-w-0 flex-col bg-surface`}
+          } flex-1 min-w-0 min-h-0 flex-col bg-surface lg:overflow-hidden`}
         >
           {/* Reader Toolbar */}
-          <div className="bg-surface-container border-b border-outline-variant px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="shrink-0 bg-surface-container border-b border-outline-variant px-4 py-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -840,11 +840,11 @@ function DocumentReaderInner({ id }: { id: string }) {
           </div>
 
           {/* Reader Body: Outline Rail + Page Canvas */}
-          <div className="flex-1 min-w-0 flex">
+          <div className="flex-1 min-w-0 min-h-0 flex lg:overflow-hidden">
             {/* Page / Section Navigation Rail */}
             <aside
               aria-label="Document pages and sections"
-              className="hidden xl:flex w-48 shrink-0 border-r border-outline-variant bg-surface-container-low p-3 flex-col gap-3"
+              className="hidden xl:flex w-48 shrink-0 border-r border-outline-variant bg-surface-container-low p-3 flex-col gap-3 overflow-y-auto"
             >
               {doc.fileType === 'PDF' ? (
                 <div className="flex flex-col gap-2">
@@ -892,7 +892,7 @@ function DocumentReaderInner({ id }: { id: string }) {
             </aside>
 
             {/* Page Canvas */}
-            <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex justify-center overflow-y-auto">
+            <div className="flex-1 min-w-0 min-h-0 p-4 sm:p-6 lg:p-8 flex justify-center overflow-y-auto">
               {doc.fileType === 'PDF' && isDocReady && pdfViewMode === 'pdf' ? (
                 <div className="w-full max-w-4xl flex flex-col gap-3 self-start">
                   {activeHighlightedChunk && (
@@ -1285,11 +1285,11 @@ function DocumentReaderInner({ id }: { id: string }) {
           aria-label="AI assistant"
           className={`${
             mobilePanel === 'chat' ? 'flex' : 'hidden lg:flex'
-          } w-full lg:w-[400px] shrink-0 bg-surface-container border-l border-outline-variant flex-col justify-between max-h-[calc(100vh-3.5rem)] lg:sticky lg:top-14`}
+          } w-full lg:w-[400px] shrink-0 bg-surface-container border-l border-outline-variant flex-col justify-between lg:h-full lg:min-h-0 lg:overflow-hidden`}
         >
           <div className="flex flex-col flex-1 min-h-0">
             {/* Assistant Header */}
-            <div className="px-4 py-2.5 border-b border-outline-variant flex flex-col gap-2">
+            <div className="shrink-0 px-4 py-2.5 border-b border-outline-variant flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <h2 className="font-headline text-sm font-semibold text-on-surface whitespace-nowrap">
@@ -1408,7 +1408,7 @@ function DocumentReaderInner({ id }: { id: string }) {
             </div>
 
             {/* Chat Messages Body */}
-            <div className="p-4 flex flex-col gap-3 flex-1 overflow-y-auto">
+            <div className="p-4 flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto">
               {isMessagesLoading ? (
                 <div className="flex items-center gap-2 text-xs text-on-surface-variant py-6 justify-center">
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1731,7 +1731,7 @@ function DocumentReaderInner({ id }: { id: string }) {
           </div>
 
           {/* Suggested Questions + Composer */}
-          <div className="border-t border-outline-variant flex flex-col">
+          <div className="shrink-0 border-t border-outline-variant flex flex-col">
             <div className="px-4 py-2 bg-surface-container-high border-b border-outline-variant flex flex-wrap gap-1.5">
               {SUGGESTED_QUESTIONS.map((q) => (
                 <button
