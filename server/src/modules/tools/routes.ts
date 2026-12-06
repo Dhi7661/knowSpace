@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { TextGenerationClient } from '../../ai/chat';
 import { createAuthMiddleware } from '../../middleware/auth';
 import { requireDocumentOwner, requireQuizOwner } from '../../middleware/ownership';
@@ -20,11 +21,29 @@ import {
 export function createDocumentToolsRouter(options: {
   jwtSecret: string;
   textClient: TextGenerationClient;
+  toolsRateLimitPerMin?: number;
+  isTest?: boolean;
 }) {
   const router = Router();
   const requireAuth = createAuthMiddleware(options.jwtSecret);
 
+  const toolsLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: options.toolsRateLimitPerMin ?? 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => Boolean(options.isTest),
+    keyGenerator: (req) => req.user?.id ?? 'anonymous',
+    message: {
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many AI tool requests. Please wait a moment.',
+      },
+    },
+  });
+
   router.use(requireAuth);
+  router.use(toolsLimiter);
 
   router.post(
     '/:id/summary',
