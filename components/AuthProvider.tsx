@@ -179,6 +179,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [router, setUser]);
 
   const shouldBlock = !isPublic && (loading || !user);
+  const [slowLoad, setSlowLoad] = useState(false);
+
+  useEffect(() => {
+    if (!shouldBlock) return;
+    const timer = window.setTimeout(() => setSlowLoad(true), 4500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [shouldBlock]);
 
   return (
     <AuthContext.Provider
@@ -197,7 +206,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             <Loader2 className="w-5 h-5 animate-spin text-primary" />
             <p className="text-sm font-medium text-on-surface">Loading KnowSpace...</p>
             <p className="text-xs text-on-surface-variant max-w-xs">
-              Verifying your session (free backend may take a few seconds to wake up).
+              {slowLoad
+                ? 'Still connecting to the server, thank you for your patience...'
+                : 'Preparing your workspace...'}
             </p>
           </div>
         </div>
