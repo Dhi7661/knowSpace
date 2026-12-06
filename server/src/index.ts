@@ -4,6 +4,7 @@ import { loadEnv } from './config/env';
 import { createApp } from './app';
 import { createStorageAdapter } from './lib/storage';
 import { createIngestionQueue } from './modules/ingestion/queue';
+import { ensureDemoSeeded } from './seed';
 
 const env = loadEnv();
 const storage = createStorageAdapter({
@@ -47,6 +48,14 @@ async function start() {
   await ingestionQueue.recoverOnStartup();
   app.listen(env.PORT, () => {
     console.log(`KnowSpace API listening on port ${env.PORT} (${env.NODE_ENV})`);
+
+    const shouldAutoSeed =
+      env.NODE_ENV === 'production' && process.env.SEED_DEMO_ON_START !== 'false';
+    if (shouldAutoSeed) {
+      void ensureDemoSeeded({ storage, embeddings }).catch((err) => {
+        console.error('Demo seed failed:', err instanceof Error ? err.message : err);
+      });
+    }
   });
 }
 

@@ -23,7 +23,7 @@ Three services are deployed separately: the Next.js frontend, the Express API, a
    - Build command: `npm run build`
    - Set the environment variables for the frontend (table below).
    - Use the standard Next.js deployment settings.
-5. **Seed.** Run the seed script once. It creates a demo user and a workspace with sample documents, then processes them until they're READY.
+5. **Seed.** In production (`NODE_ENV=production`), the API automatically runs the idempotent demo seeder (`ensureDemoSeeded`) asynchronously after startup unless `SEED_DEMO_ON_START=false`, so free hosting without interactive shell access is seeded automatically. Locally, run `cd server && npm run seed`.
 6. **Check.** Run the post-deploy checklist below.
 
 ## Environment variables by service
