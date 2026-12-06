@@ -82,6 +82,6 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M11: Deployment and portfolio
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Added public `/privacy` page (`app/privacy/page.tsx`) accessible to signed-in and guest visitors via `AuthProvider`, one-click demo sign-in (`demo@knowspace.app`) on `/login`, dismissible public demo + privacy notice banner in `components/AppShell.tsx`, idempotent demo seeder (`server/src/seed.ts`, `npm run seed`) loading `eval/sample-docs` plus a 2-page PDF (`knowspace-overview.pdf`), `LICENSE` (MIT), and finalized `docs/PRIVACY.md` + `README.md`.
+- **Broke:** Keeping `/privacy` inside `PUBLIC_ROUTES` alone would have redirected logged-in users back to `/` in `AuthProvider`.
+- **Learned:** Separating `GUEST_ONLY_ROUTES` (`/login`, `/register`) from `PUBLIC_ROUTES` (`/login`, `/register`, `/privacy`) lets both authenticated and unauthenticated visitors read `/privacy` cleanly.

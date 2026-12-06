@@ -125,6 +125,10 @@ export default function RegisterPage() {
           <Link href="/login" className="text-primary font-medium hover:underline">
             Sign in
           </Link>
+          {' · '}
+          <Link href="/privacy" className="text-on-surface-variant hover:text-on-surface underline">
+            Privacy
+          </Link>
         </p>
       </div>
     </div>

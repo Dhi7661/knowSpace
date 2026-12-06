@@ -2,14 +2,12 @@
 
 Chat with your own documents. Every answer comes with numbered citations to the page or section it came from. If your documents don't contain the answer, the app says so.
 
-> **Status:** In development. Current milestone: [M10]. See [DEVLOG.md](DEVLOG.md).
+> **Status:** v1.0 complete (M0–M11). See [DEVLOG.md](DEVLOG.md).
 
-**Live demo:** [add URL after M11]
-**Demo login:** [shown on the demo page after M11]
+**Live demo:** https://know-space.vercel.app
+**Demo login:** `demo@knowspace.app` / `KnowSpaceDemo123!` (one-click sign-in button on `/login`)
 
 The free backend may sleep when idle, so the first request can take 30 seconds or more.
-
-<!-- Add 3–4 screenshots after M7 -->
 
 ## Features
 
@@ -82,6 +80,7 @@ cd server
 cp .env.example .env            # fill in JWT_SECRET and GEMINI_API_KEY
 npm install
 npx prisma migrate dev          # first time only; see the note below
+npm run seed                    # optional: seed demo account + sample documents
 npm run dev                     # http://localhost:4000
 
 # 3. Frontend (terminal 2, from the repository root)
@@ -152,10 +151,10 @@ Measured on 2026-12-04 with `gemini-embedding-001` (768d) + `gemini-3.5-flash-li
 - Your documents and chats are visible only to your account.
 - Every request checks ownership on the server, and search queries filter by owner.
 - The Gemini key and database credentials stay on the server.
-- Document text is sent to Google's Gemini API to create embeddings and answers. See [docs/PRIVACY.md](docs/PRIVACY.md).
+- Document text is sent to Google's Gemini API to create embeddings and answers. See [docs/PRIVACY.md](docs/PRIVACY.md) or `/privacy` in the app.
 - To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 
-**Known trade-off:** in the MVP the login token is stored in `localStorage`, so a script injected into the page could read it. The planned alternative is an httpOnly cookie. See decision D008 in [docs/DECISIONS.md](docs/DECISIONS.md).
+**Session security (D008 Option B):** Login sessions use an `httpOnly`, `SameSite=Lax` cookie scoped through the Next.js `/api/*` rewrite proxy so frontend JavaScript cannot read the JWT, paired with a custom `X-Requested-With: KnowSpace` CSRF check on state-changing requests. See [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Limitations
 
@@ -171,8 +170,8 @@ After v1: chat limited to selected documents, hybrid search, reranking, flashcar
 
 ## Acknowledgements
 
-The initial user interface was generated with Google AI Studio, then refined and connected to a separate API. [Add any other credits.]
+The initial user interface was generated with Google AI Studio, then refined and wired to a dedicated Express + PostgreSQL/pgvector backend.
 
 ## License
 
-[Choose a license, for example MIT, and add a LICENSE file.]
+Licensed under the [MIT License](LICENSE).
