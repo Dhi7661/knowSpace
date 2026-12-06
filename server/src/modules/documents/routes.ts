@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { NextFunction, Request, Response, Router } from 'express';
 import multer from 'multer';
+import { assertNotDemoSampleDocumentDelete } from '../../lib/demo';
 import { AppError } from '../../lib/errors';
 import { StorageAdapter } from '../../lib/storage';
 import { createAuthMiddleware } from '../../middleware/auth';
@@ -227,6 +228,7 @@ export function createDocumentsRouter({
     requireDocumentOwner,
     async (req, res, next) => {
       try {
+        await assertNotDemoSampleDocumentDelete(req.user!.email, req.document!.workspaceId);
         await deleteDocumentById(req.user!.id, req.document!.id, storage);
         res.status(204).send();
       } catch (err) {

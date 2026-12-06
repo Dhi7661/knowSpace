@@ -3,13 +3,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { loadEnv } from './config/env';
+import { DEMO_WORKSPACE_NAME, getDemoEmail } from './lib/demo';
 import { prisma } from './lib/prisma';
 import { StorageAdapter, createStorageAdapter } from './lib/storage';
 import { EmbeddingClient, createGeminiEmbeddingClient } from './ai/embeddings';
 import { processDocument } from './modules/ingestion/worker';
 
 const BCRYPT_ROUNDS = 12;
-const DEMO_WORKSPACE_NAME = 'KnowSpace Sample Library';
 const DEMO_WORKSPACE_DESCRIPTION =
   'Sample workspace containing Markdown, TXT, and multi-page PDF documents with verified citations.';
 
@@ -134,7 +134,7 @@ export interface DemoSeedOptions {
 export async function ensureDemoSeeded({
   storage,
   embeddings,
-  demoEmail = process.env.DEMO_EMAIL || 'demo@knowspace.app',
+  demoEmail = getDemoEmail(),
   demoPassword = process.env.DEMO_PASSWORD || 'KnowSpaceDemo123!',
   demoName = process.env.DEMO_NAME || 'KnowSpace Demo',
 }: DemoSeedOptions): Promise<void> {

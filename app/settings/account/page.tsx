@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { AlertTriangle, Save } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { SettingsSubNav } from '@/components/SettingsSubNav';
@@ -244,12 +245,21 @@ export default function AccountSettingsPage() {
                 Reset workspace & account state
               </h2>
               <p className="text-xs text-on-surface-variant mt-0.5">
-                Clears locally uploaded documents, notes, and chat modifications back to defaults.
+                {user?.email === 'demo@knowspace.app'
+                  ? 'Account deletion is disabled for the shared public demo account. Register a personal account to test account deletion.'
+                  : 'Clears locally uploaded documents, notes, and chat modifications back to defaults.'}
               </p>
             </div>
           </div>
 
-          {!confirmResetOpen ? (
+          {user?.email === 'demo@knowspace.app' ? (
+            <Link
+              href="/register"
+              className="h-9 px-3.5 rounded border border-outline-variant bg-surface text-xs font-medium text-on-surface hover:bg-moss-tint inline-flex items-center whitespace-nowrap shrink-0 self-start sm:self-auto"
+            >
+              Protected in demo
+            </Link>
+          ) : !confirmResetOpen ? (
             <button
               type="button"
               onClick={() => setConfirmResetOpen(true)}

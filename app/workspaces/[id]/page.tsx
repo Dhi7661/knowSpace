@@ -16,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { useAuth } from '@/components/AuthProvider';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
 import {
   DocumentFileGlyph,
@@ -30,6 +31,7 @@ export default function WorkspaceDetailsPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const { user } = useAuth();
   const {
     workspaces,
     workspacesLoading,
@@ -44,6 +46,8 @@ export default function WorkspaceDetailsPage({
   } = useKnowSpace();
 
   const workspace = workspaces.find((w) => w.id === id);
+  const isProtectedDemoSample =
+    user?.email === 'demo@knowspace.app' && workspace?.name === 'KnowSpace Sample Library';
 
   const [query, setQuery] = useState('');
   const [selectedFolder, setSelectedFolder] = useState<string>('ALL');
@@ -196,24 +200,26 @@ export default function WorkspaceDetailsPage({
               <span>Reprocess</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={async () => {
-              setOpenMenuId(null);
-              try {
-                await deleteDocument(doc.id);
-              } catch (err) {
-                showToast(
-                  err instanceof Error ? err.message : 'Unable to delete document.',
-                  'error'
-                );
-              }
-            }}
-            className="px-2.5 py-1.5 rounded text-xs text-error hover:bg-error-container text-left flex items-center gap-1.5"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete document</span>
-          </button>
+          {!isProtectedDemoSample && (
+            <button
+              type="button"
+              onClick={async () => {
+                setOpenMenuId(null);
+                try {
+                  await deleteDocument(doc.id);
+                } catch (err) {
+                  showToast(
+                    err instanceof Error ? err.message : 'Unable to delete document.',
+                    'error'
+                  );
+                }
+              }}
+              className="px-2.5 py-1.5 rounded text-xs text-error hover:bg-error-container text-left flex items-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete document</span>
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -246,34 +252,38 @@ export default function WorkspaceDetailsPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setRenameName(workspace.name);
-              setRenameDesc(
-                workspace.description === 'No description provided.'
-                  ? ''
-                  : workspace.description
-              );
-              setRenameOpen((p) => !p);
-              setConfirmDeleteOpen(false);
-            }}
-            className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-moss-tint whitespace-nowrap"
-          >
-            <Pencil className="w-4 h-4" />
-            <span>Rename</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmDeleteOpen((p) => !p);
-              setRenameOpen(false);
-            }}
-            className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-error hover:bg-error-container whitespace-nowrap"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>Delete</span>
-          </button>
+          {!isProtectedDemoSample && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setRenameName(workspace.name);
+                  setRenameDesc(
+                    workspace.description === 'No description provided.'
+                      ? ''
+                      : workspace.description
+                  );
+                  setRenameOpen((p) => !p);
+                  setConfirmDeleteOpen(false);
+                }}
+                className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-on-surface hover:bg-moss-tint whitespace-nowrap"
+              >
+                <Pencil className="w-4 h-4" />
+                <span>Rename</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDeleteOpen((p) => !p);
+                  setRenameOpen(false);
+                }}
+                className="inline-flex items-center gap-2 h-9 px-3.5 rounded bg-surface-container border border-outline-variant text-[13px] font-medium text-error hover:bg-error-container whitespace-nowrap"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Delete</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => setNewFolderOpen((p) => !p)}
