@@ -8,17 +8,17 @@ This folder holds the labeled dataset, the evaluation runner, and the dated resu
 |---|---|
 | `dataset.json` | Labeled questions (about 30 items) |
 | `sample-docs/` | Documents used by the dataset. Follow the rules in `sample-docs/README.md`. |
-| `run-eval.ts` | Runner (built in M9). Command names below are planned. |
+| `run-eval.ts` | Runner built in M9 (`retrieval` and `full` modes) |
 | `results/` | One dated Markdown file per run |
 
 ## Running it
 
-Planned commands. Update this section when the runner exists.
+Ensure Docker Postgres (`localhost:5433`) is running and `server/.env` has `DATABASE_URL` and `GEMINI_API_KEY`:
 
 ```bash
-cd eval
-npx tsx run-eval.ts --mode retrieval   # retrieval only, fast
-npx tsx run-eval.ts --mode full        # retrieval plus generated answers
+# From the repository root:
+npx --prefix server tsx eval/run-eval.ts --mode retrieval
+npx --prefix server tsx eval/run-eval.ts --mode full --threshold 0.60
 ```
 
 ## Dataset format

@@ -70,9 +70,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M9: Evaluation harness
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Four original sample docs in `eval/sample-docs/` (`relational-databases.md`, `distributed-systems.md`, `rag-architecture.md` with prompt-injection block, `software-testing.txt`), 30-item labeled `eval/dataset.json` (12 answerable, 6 multi_document, 4 comparison, 6 unanswerable, 2 injection), and `eval/run-eval.ts` supporting `--mode retrieval` and `--mode full` with dated Markdown reports in `eval/results/`.
+- **Broke:** An initial `--mode full` run stopped at `q006` due to a transient Gemini `503 UNAVAILABLE` spike before adding exponential backoff for `503` in `eval/run-eval.ts`; 6 questions missed exact literal keyword strings when `Simple` style paraphrased identifiers (`O(log N)` vs LaTeX `$O(\log N)$`, `"write overhead"` vs `"extra work"`, `"userId"`, `"escaping"`).
+- **Learned:** Live retrieval separated groundable questions (min `0.6622`) from unanswerable questions (max `0.5317`) cleanly, calibrating `RETRIEVAL_MIN_SCORE=0.60` (100% hit@6, 100% NOT_FOUND accuracy, 0% false refusals, 100% citation validity, 100% injection resistance, 83.3% keyword coverage); manual faithfulness audit showed 0 fabricated document claims across 10 answers while noticing `Simple` style adds brief un-sourced technical term definitions.
 
 ## M10: Hardening and tests
 
