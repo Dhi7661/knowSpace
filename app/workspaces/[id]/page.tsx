@@ -8,7 +8,9 @@ import {
   FolderPlus,
   LayoutGrid,
   List,
+  MoreHorizontal,
   Pencil,
+  RefreshCw,
   Search,
   Trash2,
   Upload,
@@ -36,6 +38,9 @@ export default function WorkspaceDetailsPage({
     createFolder,
     renameWorkspace,
     deleteWorkspace,
+    deleteDocument,
+    retryFailedDocument,
+    showToast,
   } = useKnowSpace();
 
   const workspace = workspaces.find((w) => w.id === id);
@@ -55,6 +60,7 @@ export default function WorkspaceDetailsPage({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const workspaceDocs = useMemo(
     () => documents.filter((d) => d.workspaceId === workspace?.id),
@@ -144,6 +150,75 @@ export default function WorkspaceDetailsPage({
     setNewFolderOpen(false);
   };
 
+  const renderDocActionMenu = (doc: (typeof filteredDocs)[number]) => (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpenMenuId((curr) => (curr === doc.id ? null : doc.id))}
+        aria-label={`More actions for ${doc.title}`}
+        className="w-7 h-7 rounded flex items-center justify-center text-on-surface-variant hover:bg-moss-tint"
+      >
+        <MoreHorizontal className="w-4 h-4" />
+      </button>
+      {openMenuId === doc.id && (
+        <div className="absolute right-0 top-8 w-44 bg-surface-container border border-outline-variant rounded-md z-20 p-1 flex flex-col">
+          <Link
+            href={`/documents/${doc.id}`}
+            onClick={() => setOpenMenuId(null)}
+            className="px-2.5 py-1.5 rounded text-xs text-on-surface hover:bg-moss-tint"
+          >
+            Open in Reader
+          </Link>
+          <Link
+            href={`/ai-tools/summarizer?docId=${doc.id}`}
+            onClick={() => setOpenMenuId(null)}
+            className="px-2.5 py-1.5 rounded text-xs text-on-surface hover:bg-moss-tint"
+          >
+            Summarize document
+          </Link>
+          <Link
+            href={`/ai-tools/quiz?docId=${doc.id}`}
+            onClick={() => setOpenMenuId(null)}
+            className="px-2.5 py-1.5 rounded text-xs text-on-surface hover:bg-moss-tint"
+          >
+            Generate quiz
+          </Link>
+          {(doc.status === 'FAILED' || doc.status === 'Failed') && (
+            <button
+              type="button"
+              onClick={async () => {
+                setOpenMenuId(null);
+                await retryFailedDocument(doc.id);
+              }}
+              className="px-2.5 py-1.5 rounded text-xs text-on-surface hover:bg-moss-tint text-left flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Reprocess</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={async () => {
+              setOpenMenuId(null);
+              try {
+                await deleteDocument(doc.id);
+              } catch (err) {
+                showToast(
+                  err instanceof Error ? err.message : 'Unable to delete document.',
+                  'error'
+                );
+              }
+            }}
+            className="px-2.5 py-1.5 rounded text-xs text-error hover:bg-error-container text-left flex items-center gap-1.5"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Delete document</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <AppShell
       breadcrumbs={[
@@ -164,9 +239,6 @@ export default function WorkspaceDetailsPage({
               </h1>
               <span className="font-mono text-xs px-2 py-0.5 rounded-sm bg-moss-tint border border-outline-variant text-on-surface tabular-nums">
                 {workspaceDocs.length} documents
-              </span>
-              <span className="text-xs px-2 py-0.5 rounded-sm bg-surface-container border border-outline-variant text-on-surface-variant">
-                {workspace.visibility}
               </span>
             </div>
             <p className="text-sm text-on-surface-variant mt-0.5">{workspace.description}</p>
@@ -437,9 +509,9 @@ export default function WorkspaceDetailsPage({
           </p>
         </div>
       ) : viewMode === 'list' ? (
-        <section className="bg-surface-container border border-outline-variant rounded-md overflow-hidden">
-          <div className="hidden md:grid grid-cols-12 gap-3 px-5 py-2.5 bg-surface-container-high border-b border-outline-variant">
-            <span className="col-span-5 text-[11px] font-medium text-on-surface-variant uppercase">
+        <section className="bg-surface-container border border-outline-variant rounded-md overflow-visible">
+          <div className="hidden md:grid grid-cols-12 gap-3 px-5 py-2.5 bg-surface-container-high border-b border-outline-variant rounded-t-md">
+            <span className="col-span-4 text-[11px] font-medium text-on-surface-variant uppercase">
               Document
             </span>
             <span className="col-span-2 text-[11px] font-medium text-on-surface-variant uppercase">
@@ -451,27 +523,32 @@ export default function WorkspaceDetailsPage({
             <span className="col-span-2 text-[11px] font-medium text-on-surface-variant uppercase">
               Uploaded
             </span>
-            <span className="col-span-2 text-[11px] font-medium text-on-surface-variant uppercase text-right">
+            <span className="col-span-1 text-[11px] font-medium text-on-surface-variant uppercase">
               Status
+            </span>
+            <span className="col-span-2 text-[11px] font-medium text-on-surface-variant uppercase text-right">
+              Actions
             </span>
           </div>
           <div className="divide-y divide-outline-variant">
             {filteredDocs.map((doc) => (
-              <Link
+              <div
                 key={doc.id}
-                href={`/documents/${doc.id}`}
-                className="px-5 py-3 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center hover:bg-moss-tint transition-colors"
+                className="px-5 py-3 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-center hover:bg-moss-tint transition-colors relative"
               >
-                <div className="md:col-span-5 flex items-center gap-2.5 min-w-0">
+                <Link
+                  href={`/documents/${doc.id}`}
+                  className="md:col-span-4 flex items-center gap-2.5 min-w-0"
+                >
                   <DocumentFileGlyph
                     fileType={doc.fileType}
                     status={doc.status}
                     className="w-4 h-4 shrink-0"
                   />
-                  <span className="font-title text-sm font-semibold text-on-surface truncate">
+                  <span className="font-title text-sm font-semibold text-on-surface hover:text-primary truncate">
                     {doc.title}
                   </span>
-                </div>
+                </Link>
                 <div className="md:col-span-2 text-xs text-on-surface-variant truncate">
                   {doc.folderName}
                 </div>
@@ -481,39 +558,50 @@ export default function WorkspaceDetailsPage({
                 <div className="md:col-span-2 font-mono text-xs text-on-surface-variant tabular-nums">
                   {doc.uploadedAt}
                 </div>
-                <div className="md:col-span-2 flex md:justify-end">
+                <div className="md:col-span-1 flex">
                   <DocumentStatusBadge
                     status={doc.status}
                     progress={doc.progress}
                     errorMessage={doc.errorMessage}
                   />
                 </div>
-              </Link>
+                <div className="md:col-span-2 flex items-center md:justify-end gap-1">
+                  <Link
+                    href={`/documents/${doc.id}`}
+                    className="h-7 px-2.5 rounded border border-outline-variant bg-surface text-xs font-medium text-on-surface hover:bg-surface-container inline-flex items-center whitespace-nowrap"
+                  >
+                    Open
+                  </Link>
+                  {renderDocActionMenu(doc)}
+                </div>
+              </div>
             ))}
           </div>
         </section>
       ) : (
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredDocs.map((doc) => (
-            <Link
+            <div
               key={doc.id}
-              href={`/documents/${doc.id}`}
-              className="bg-surface-container border border-outline-variant rounded-md p-4 flex flex-col justify-between gap-3 hover:bg-moss-tint hover:border-secondary transition-colors"
+              className="bg-surface-container border border-outline-variant rounded-md p-4 flex flex-col justify-between gap-3 hover:border-secondary transition-colors relative"
             >
-              <div className="flex items-start gap-2.5">
-                <DocumentFileGlyph
-                  fileType={doc.fileType}
-                  status={doc.status}
-                  className="w-4 h-4 shrink-0 mt-0.5"
-                />
-                <div className="min-w-0">
-                  <h3 className="font-title text-sm font-semibold text-on-surface truncate">
-                    {doc.title}
-                  </h3>
-                  <p className="text-xs text-on-surface-variant mt-0.5">
-                    {doc.folderName} · {doc.pageCount} pages
-                  </p>
-                </div>
+              <div className="flex items-start justify-between gap-2">
+                <Link href={`/documents/${doc.id}`} className="flex items-start gap-2.5 min-w-0 flex-1">
+                  <DocumentFileGlyph
+                    fileType={doc.fileType}
+                    status={doc.status}
+                    className="w-4 h-4 shrink-0 mt-0.5"
+                  />
+                  <div className="min-w-0">
+                    <h3 className="font-title text-sm font-semibold text-on-surface hover:text-primary truncate">
+                      {doc.title}
+                    </h3>
+                    <p className="text-xs text-on-surface-variant mt-0.5">
+                      {doc.folderName} · {doc.pageCount} pages
+                    </p>
+                  </div>
+                </Link>
+                <div className="shrink-0">{renderDocActionMenu(doc)}</div>
               </div>
               <div className="pt-2.5 border-t border-outline-variant flex items-center justify-between gap-2">
                 <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
@@ -525,7 +613,7 @@ export default function WorkspaceDetailsPage({
                   errorMessage={doc.errorMessage}
                 />
               </div>
-            </Link>
+            </div>
           ))}
         </section>
       )}

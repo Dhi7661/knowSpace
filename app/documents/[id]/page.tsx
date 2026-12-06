@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { ChatMessageBody } from '@/components/ChatMessageBody';
+import { PdfCanvasViewer } from '@/components/PdfCanvasViewer';
 import { useKnowSpace } from '@/components/KnowSpaceProvider';
 import { DocumentStatusBadge } from '@/components/WorkspaceIcon';
 import {
@@ -146,11 +147,15 @@ function DocumentReaderInner({ id }: { id: string }) {
   } | null>(null);
   const [pdfViewMode, setPdfViewMode] = useState<'pdf' | 'text'>('pdf');
   const [pdfRetryKey, setPdfRetryKey] = useState(0);
-  const [pdfBlobState, setPdfBlobState] = useState<{
+  const [pdfBytesState, setPdfBytesState] = useState<{
     docId: string;
     retryKey: number;
-    blobUrl: string | null;
+    bytes: ArrayBuffer | null;
     error: string | null;
+  } | null>(null);
+  const [pdfPageCountState, setPdfPageCountState] = useState<{
+    docId: string;
+    count: number;
   } | null>(null);
   const [highlightedChunkOverride, setHighlightedChunkOverride] = useState<{
     docId: string;
@@ -163,11 +168,10 @@ function DocumentReaderInner({ id }: { id: string }) {
     if (!doc?.id || doc.fileType !== 'PDF' || !isDocReady || pdfViewMode !== 'pdf') return;
     let cancelled = false;
     const controller = new AbortController();
-    let createdUrl: string | null = null;
     const targetDocId = doc.id;
     const targetRetryKey = pdfRetryKey;
 
-    const loadPdfBlob = async () => {
+    const loadPdfBytes = async () => {
       const maxAttempts = 6;
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         if (cancelled) return;
@@ -183,13 +187,12 @@ function DocumentReaderInner({ id }: { id: string }) {
 
           const contentType = (res.headers.get('content-type') || '').toLowerCase();
           if (res.ok && contentType.includes('application/pdf')) {
-            const blob = await res.blob();
+            const bytes = await res.arrayBuffer();
             if (cancelled) return;
-            createdUrl = URL.createObjectURL(blob);
-            setPdfBlobState({
+            setPdfBytesState({
               docId: targetDocId,
               retryKey: targetRetryKey,
-              blobUrl: createdUrl,
+              bytes,
               error: null,
             });
             return;
@@ -202,10 +205,10 @@ function DocumentReaderInner({ id }: { id: string }) {
             (res.ok && !contentType.includes('application/pdf'));
           if (!shouldRetry || attempt === maxAttempts) {
             if (!cancelled) {
-              setPdfBlobState({
+              setPdfBytesState({
                 docId: targetDocId,
                 retryKey: targetRetryKey,
-                blobUrl: null,
+                bytes: null,
                 error:
                   res.status === 404
                     ? 'PDF file could not be found on storage.'
@@ -217,10 +220,10 @@ function DocumentReaderInner({ id }: { id: string }) {
         } catch (err) {
           if (cancelled) return;
           if (attempt === maxAttempts) {
-            setPdfBlobState({
+            setPdfBytesState({
               docId: targetDocId,
               retryKey: targetRetryKey,
-              blobUrl: null,
+              bytes: null,
               error: err instanceof Error ? err.message : 'Unable to load PDF preview.',
             });
             return;
@@ -231,24 +234,21 @@ function DocumentReaderInner({ id }: { id: string }) {
       }
     };
 
-    void loadPdfBlob();
+    void loadPdfBytes();
 
     return () => {
       cancelled = true;
       controller.abort();
-      if (createdUrl) {
-        URL.revokeObjectURL(createdUrl);
-      }
     };
   }, [doc?.id, doc?.fileType, isDocReady, pdfViewMode, pdfRetryKey]);
 
   const activePdfState =
-    pdfBlobState &&
-    pdfBlobState.docId === doc?.id &&
-    pdfBlobState.retryKey === pdfRetryKey
-      ? pdfBlobState
+    pdfBytesState &&
+    pdfBytesState.docId === doc?.id &&
+    pdfBytesState.retryKey === pdfRetryKey
+      ? pdfBytesState
       : null;
-  const activePdfBlobUrl = activePdfState?.blobUrl ?? null;
+  const activePdfBytes = activePdfState?.bytes ?? null;
   const activePdfError = activePdfState?.error ?? null;
   const isPdfLoading = Boolean(
     doc?.id &&
@@ -432,9 +432,11 @@ function DocumentReaderInner({ id }: { id: string }) {
     );
   }
 
+  const detectedPdfPages =
+    pdfPageCountState && pdfPageCountState.docId === doc.id ? pdfPageCountState.count : 0;
   const totalPages = Math.max(
     1,
-    viewerPages.length || doc.pages.length || doc.pageCount || 1
+    detectedPdfPages || viewerPages.length || doc.pages.length || doc.pageCount || 1
   );
   const currentViewerPage =
     viewerPages.find((p) => p.pageNumber === currentPage) || viewerPages[0] || null;
@@ -839,52 +841,54 @@ function DocumentReaderInner({ id }: { id: string }) {
 
           {/* Reader Body: Outline Rail + Page Canvas */}
           <div className="flex-1 min-w-0 flex">
-            {/* Outline & Pages Rail */}
+            {/* Page / Section Navigation Rail */}
             <aside
-              aria-label="Document outline"
-              className="hidden xl:flex w-48 shrink-0 border-r border-outline-variant bg-surface-container-low p-3 flex-col gap-4"
+              aria-label="Document pages and sections"
+              className="hidden xl:flex w-48 shrink-0 border-r border-outline-variant bg-surface-container-low p-3 flex-col gap-3"
             >
-              <div className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-on-surface-variant uppercase px-2">
-                  Outline
-                </span>
-                {(viewerPages.length > 0 ? viewerPages : doc.pages).map((p) => (
-                  <button
-                    key={p.pageNumber}
-                    type="button"
-                    onClick={() => setCurrentPage(p.pageNumber)}
-                    className={`text-left px-2 py-1.5 rounded text-xs truncate transition-colors ${
-                      p.pageNumber === currentPage
-                        ? 'bg-moss-selected text-on-surface font-medium'
-                        : 'text-on-surface-variant hover:bg-moss-tint'
-                    }`}
-                  >
-                    {p.sectionTitle}
-                  </button>
-                ))}
-              </div>
-
-              <div className="pt-3 border-t border-outline-variant flex flex-col gap-2">
-                <span className="text-[11px] font-medium text-on-surface-variant uppercase px-2">
-                  Pages
-                </span>
-                <div className="grid grid-cols-2 gap-2 px-1">
+              {doc.fileType === 'PDF' ? (
+                <div className="flex flex-col gap-2">
+                  <span className="text-[11px] font-medium text-on-surface-variant uppercase px-1">
+                    Pages ({totalPages})
+                  </span>
+                  <div className="grid grid-cols-2 gap-2 px-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNo) => (
+                      <button
+                        key={pageNo}
+                        type="button"
+                        onClick={() => setCurrentPage(pageNo)}
+                        className={`h-11 rounded-sm bg-surface-container flex items-center justify-center font-mono text-[11px] transition-colors ${
+                          pageNo === currentPage
+                            ? 'border-2 border-primary text-on-surface font-medium'
+                            : 'border border-outline-variant text-on-surface-variant hover:border-secondary'
+                        }`}
+                      >
+                        p. {pageNo}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11px] font-medium text-on-surface-variant uppercase px-2">
+                    Sections
+                  </span>
                   {(viewerPages.length > 0 ? viewerPages : doc.pages).map((p) => (
                     <button
                       key={p.pageNumber}
                       type="button"
                       onClick={() => setCurrentPage(p.pageNumber)}
-                      className={`h-12 rounded-sm bg-surface-container flex items-center justify-center font-mono text-[11px] transition-colors ${
+                      className={`text-left px-2 py-1.5 rounded text-xs truncate transition-colors ${
                         p.pageNumber === currentPage
-                          ? 'border-2 border-primary text-on-surface font-medium'
-                          : 'border border-outline-variant text-on-surface-variant hover:border-secondary'
+                          ? 'bg-moss-selected text-on-surface font-medium'
+                          : 'text-on-surface-variant hover:bg-moss-tint'
                       }`}
                     >
-                      p. {p.pageNumber}
+                      {p.sectionTitle}
                     </button>
                   ))}
                 </div>
-              </div>
+              )}
             </aside>
 
             {/* Page Canvas */}
@@ -944,7 +948,7 @@ function DocumentReaderInner({ id }: { id: string }) {
                         View extracted text instead
                       </button>
                     </div>
-                  ) : activePdfError || !activePdfBlobUrl ? (
+                  ) : activePdfError || !activePdfBytes ? (
                     <div className="w-full min-h-[320px] rounded-md border border-outline-variant bg-surface-container flex flex-col items-center justify-center gap-3 p-6 text-center">
                       <AlertCircle className="w-5 h-5 text-error" />
                       <div className="flex flex-col gap-1 max-w-md">
@@ -973,11 +977,22 @@ function DocumentReaderInner({ id }: { id: string }) {
                       </div>
                     </div>
                   ) : (
-                    <iframe
-                      key={`${doc.id}-pdf-${currentPage}`}
-                      title={doc.title}
-                      src={`${activePdfBlobUrl}#page=${currentPage}`}
-                      className="w-full h-[calc(100vh-12rem)] min-h-[560px] rounded-md border border-outline-variant bg-white"
+                    <PdfCanvasViewer
+                      pdfBytes={activePdfBytes}
+                      currentPage={currentPage}
+                      zoomPercent={zoomPercent}
+                      fitWidth={fitWidth}
+                      onNumPages={(count) =>
+                        setPdfPageCountState({ docId: doc.id, count })
+                      }
+                      onRenderError={(errMsg) =>
+                        setPdfBytesState({
+                          docId: doc.id,
+                          retryKey: pdfRetryKey,
+                          bytes: null,
+                          error: errMsg,
+                        })
+                      }
                     />
                   )}
                 </div>

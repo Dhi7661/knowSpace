@@ -11,7 +11,6 @@ export function CreateWorkspaceModal() {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [visibility, setVisibility] = useState<'Shared' | 'Private'>('Shared');
   const [icon, setIcon] = useState<'analytics' | 'neurology' | 'strategy' | 'book'>('analytics');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,13 +24,12 @@ export function CreateWorkspaceModal() {
       await createWorkspace({
         name,
         description,
-        visibility,
+        visibility: 'Private',
         icon,
-        accentStyle: visibility === 'Shared' ? 'primary' : 'moss',
+        accentStyle: 'moss',
       });
       setName('');
       setDescription('');
-      setVisibility('Shared');
       closeCreateWorkspaceModal();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create workspace.');
@@ -107,35 +105,21 @@ export function CreateWorkspaceModal() {
                 />
               </label>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-on-surface-variant">Visibility</span>
-                  <select
-                    value={visibility}
-                    onChange={(e) => setVisibility(e.target.value as 'Shared' | 'Private')}
-                    className="h-9 px-3 rounded bg-surface border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-secondary"
-                  >
-                    <option value="Shared">Shared</option>
-                    <option value="Private">Private</option>
-                  </select>
-                </label>
-
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-on-surface-variant">Category icon</span>
-                  <select
-                    value={icon}
-                    onChange={(e) =>
-                      setIcon(e.target.value as 'analytics' | 'neurology' | 'strategy' | 'book')
-                    }
-                    className="h-9 px-3 rounded bg-surface border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-secondary"
-                  >
-                    <option value="analytics">Analytics & Reports</option>
-                    <option value="neurology">Technical & ML</option>
-                    <option value="strategy">Strategy & Planning</option>
-                    <option value="book">Research & Notes</option>
-                  </select>
-                </label>
-              </div>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-on-surface-variant">Category icon</span>
+                <select
+                  value={icon}
+                  onChange={(e) =>
+                    setIcon(e.target.value as 'analytics' | 'neurology' | 'strategy' | 'book')
+                  }
+                  className="h-9 px-3 rounded bg-surface border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-secondary"
+                >
+                  <option value="analytics">Analytics & Reports</option>
+                  <option value="neurology">Technical & ML</option>
+                  <option value="strategy">Strategy & Planning</option>
+                  <option value="book">Research & Notes</option>
+                </select>
+              </label>
 
               {error && (
                 <div className="p-3 rounded bg-error-container text-xs text-on-error-container">

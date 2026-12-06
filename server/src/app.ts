@@ -23,6 +23,7 @@ import {
   createDocumentToolsRouter,
   createQuizzesRouter,
 } from './modules/tools/routes';
+import { createUsageRouter } from './modules/usage/routes';
 import { createWorkspacesRouter } from './modules/workspaces/routes';
 
 export interface AppOptions {
@@ -151,6 +152,7 @@ export function createApp({
     })
   );
   app.use('/api/messages', createMessagesRouter(jwtSecret));
+  app.use('/api/usage', createUsageRouter(jwtSecret));
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({

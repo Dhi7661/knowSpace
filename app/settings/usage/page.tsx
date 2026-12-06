@@ -10,12 +10,27 @@ import { ActivityGlyph } from '@/components/WorkspaceIcon';
 export default function UsageOverviewPage() {
   const { usage, workspaces, activities } = useKnowSpace();
 
-  const totalStorageMb = useMemo(
-    () => workspaces.reduce((sum, w) => sum + w.storageMb, 0),
-    [workspaces]
-  );
+  const workspaceBreakdown = useMemo(() => {
+    if (usage.byWorkspace && usage.byWorkspace.length > 0) {
+      return usage.byWorkspace;
+    }
+    return workspaces.map((ws) => ({
+      workspaceId: ws.id,
+      name: ws.name,
+      storageMb: ws.storageMb,
+      documentCount: ws.documentCount ?? 0,
+    }));
+  }, [usage.byWorkspace, workspaces]);
+
+  const totalStorageMb = useMemo(() => {
+    if (typeof usage.storageMb === 'number') {
+      return usage.storageMb;
+    }
+    return workspaceBreakdown.reduce((sum, w) => sum + w.storageMb, 0);
+  }, [usage.storageMb, workspaceBreakdown]);
 
   const totalStorageGb = (totalStorageMb / 1024).toFixed(2);
+  const totalTokens = (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
   const maxDailyCount = Math.max(
     1,
     ...usage.dailyQuestions.map((d) => d.count)
@@ -83,6 +98,7 @@ export default function UsageOverviewPage() {
           </span>
           <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
             {usage.summariesCount} summaries · {usage.quizzesCount} quizzes
+            {totalTokens > 0 ? ` · ${totalTokens.toLocaleString()} tokens` : ''}
           </span>
         </div>
       </section>
@@ -100,28 +116,34 @@ export default function UsageOverviewPage() {
           </div>
 
           <div className="h-48 flex items-end justify-between gap-3 pt-4 border-b border-outline-variant pb-2">
-            {usage.dailyQuestions.map((item) => {
-              const heightPct = Math.max(8, Math.round((item.count / maxDailyCount) * 100));
-              return (
-                <div
-                  key={item.day}
-                  className="flex-1 flex flex-col items-center justify-end gap-2 h-full"
-                >
-                  <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
-                    {item.count}
-                  </span>
-                  <div className="w-full max-w-[40px] flex-1 flex items-end">
-                    <div
-                      className="w-full rounded-t bg-primary hover:bg-primary-hover transition-all"
-                      style={{ height: `${heightPct}%` }}
-                    />
+            {usage.dailyQuestions.length === 0 ? (
+              <div className="w-full h-full flex items-center justify-center text-xs text-on-surface-variant">
+                No questions asked in the last 7 days.
+              </div>
+            ) : (
+              usage.dailyQuestions.map((item, idx) => {
+                const heightPct = Math.max(8, Math.round((item.count / maxDailyCount) * 100));
+                return (
+                  <div
+                    key={`${item.day}-${idx}`}
+                    className="flex-1 flex flex-col items-center justify-end gap-2 h-full"
+                  >
+                    <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                      {item.count}
+                    </span>
+                    <div className="w-full max-w-[40px] flex-1 flex items-end">
+                      <div
+                        className="w-full rounded-t bg-primary hover:bg-primary-hover transition-all"
+                        style={{ height: `${heightPct}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-[11px] text-on-surface">
+                      {item.day}
+                    </span>
                   </div>
-                  <span className="font-mono text-[11px] text-on-surface">
-                    {item.day}
-                  </span>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </section>
 
@@ -131,33 +153,37 @@ export default function UsageOverviewPage() {
             Storage by workspace
           </h2>
           <div className="flex flex-col gap-3.5">
-            {workspaces.map((ws) => {
-              const pct =
-                totalStorageMb > 0
-                  ? Math.round((ws.storageMb / totalStorageMb) * 100)
-                  : 0;
-              return (
-                <div key={ws.id} className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <Link
-                      href={`/workspaces/${ws.id}`}
-                      className="font-medium text-on-surface hover:text-primary truncate"
-                    >
-                      {ws.name}
-                    </Link>
-                    <span className="font-mono text-on-surface-variant tabular-nums shrink-0">
-                      {ws.storageMb} MB ({pct}%)
-                    </span>
+            {workspaceBreakdown.length === 0 ? (
+              <p className="text-xs text-on-surface-variant">No workspaces yet.</p>
+            ) : (
+              workspaceBreakdown.map((ws) => {
+                const pct =
+                  totalStorageMb > 0
+                    ? Math.round((ws.storageMb / totalStorageMb) * 100)
+                    : 0;
+                return (
+                  <div key={ws.workspaceId} className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <Link
+                        href={`/workspaces/${ws.workspaceId}`}
+                        className="font-medium text-on-surface hover:text-primary truncate"
+                      >
+                        {ws.name}
+                      </Link>
+                      <span className="font-mono text-on-surface-variant tabular-nums shrink-0">
+                        {ws.storageMb} MB ({pct}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-surface overflow-hidden">
+                      <div
+                        className="h-full bg-secondary rounded-full"
+                        style={{ width: `${Math.max(4, pct)}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-surface overflow-hidden">
-                    <div
-                      className="h-full bg-secondary rounded-full"
-                      style={{ width: `${Math.max(4, pct)}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </section>
       </div>
