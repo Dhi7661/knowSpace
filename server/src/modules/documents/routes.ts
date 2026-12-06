@@ -161,6 +161,7 @@ export function createDocumentsRouter({
         const safeName = sanitizeDownloadFilename(doc.originalFileName);
         res.setHeader('Content-Type', doc.mimeType);
         res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+        res.setHeader('Cache-Control', 'private, no-store');
         stream.on('error', (err) => next(err));
         stream.pipe(res);
       } catch (err) {

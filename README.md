@@ -2,7 +2,7 @@
 
 Chat with your own documents. Every answer comes with numbered citations to the page or section it came from. If your documents don't contain the answer, the app says so.
 
-> **Status:** In development. Current milestone: [M9]. See [DEVLOG.md](DEVLOG.md).
+> **Status:** In development. Current milestone: [M10]. See [DEVLOG.md](DEVLOG.md).
 
 **Live demo:** [add URL after M11]
 **Demo login:** [shown on the demo page after M11]

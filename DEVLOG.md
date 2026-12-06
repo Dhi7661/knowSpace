@@ -76,9 +76,9 @@ Record technical decisions in [docs/DECISIONS.md](docs/DECISIONS.md), not here.
 
 ## M10: Hardening and tests
 
-- **Built:**
-- **Broke:**
-- **Learned:**
+- **Built:** Added structured HTTP request logging + sanitized `X-Request-Id` (`server/src/middleware/requestLogger.ts`), strict `Origin` allowlist callback for `cors` in `server/src/app.ts`, `Cache-Control: private, no-store` on `GET /api/documents/:id/file`, `express-rate-limit` (`429 RATE_LIMITED`) on `POST /api/documents/:id/summary` and `POST /api/documents/:id/quizzes`, and `server/src/modules/security/hardening.test.ts` covering `helmet`, `X-Request-Id`, CORS allowlist, CSRF 403, 401 checks, identical-document two-account vector retrieval isolation, non-owner `/reprocess` 404, and rate limits (`15` Vitest files / `68` tests passing).
+- **Broke:** Passing a static string to `cors({ origin })` still echoed the configured `clientOrigin` when an unknown `Origin` header was sent, and client-side `superagent` rejected newline characters in test headers before sending.
+- **Learned:** Using an explicit allowlist function in `cors` omits `Access-Control-Allow-Origin` cleanly for disallowed or absent origins while validating header injection in `requestLogger` with HTTP-safe characters.
 
 ## M11: Deployment and portfolio
 
