@@ -179,6 +179,13 @@ export default function DocumentLibraryPage() {
       </section>
 
       {/* 8-col Library Table + 4-col Upload Side Panel */}
+      {user?.email === 'demo@knowspace.app' && (
+        <div className="px-4 py-2.5 rounded-md bg-moss-tint/60 border border-outline-variant text-xs text-on-surface-variant">
+          <strong>Demo protection active:</strong> Deleting preloaded sample documents in{' '}
+          <span className="font-medium text-on-surface">KnowSpace Sample Library</span> is
+          prohibited in the shared demo account.
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-8 bg-surface-container border border-outline-variant rounded-md overflow-visible">
           <div className="hidden md:grid grid-cols-12 gap-3 px-5 py-2.5 bg-surface-container-high border-b border-outline-variant rounded-t-md">
@@ -311,10 +318,18 @@ export default function DocumentLibraryPage() {
                           >
                             Generate quiz
                           </Link>
-                          {!(
-                            user?.email === 'demo@knowspace.app' &&
-                            wsName === 'KnowSpace Sample Library'
-                          ) && (
+                          {user?.email === 'demo@knowspace.app' &&
+                          wsName === 'KnowSpace Sample Library' ? (
+                            <button
+                              type="button"
+                              disabled
+                              title="Prohibited in the shared demo library"
+                              className="px-2.5 py-1.5 rounded text-xs text-on-surface-variant opacity-60 cursor-not-allowed text-left flex items-center gap-1.5"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Delete (prohibited in demo)</span>
+                            </button>
+                          ) : (
                             <button
                               type="button"
                               onClick={async () => {
