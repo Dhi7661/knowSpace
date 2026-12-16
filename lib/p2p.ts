@@ -2,8 +2,6 @@ import { apiFetch } from './api/client';
 
 export const MAX_P2P_FILE_MB = 200;
 export const MAX_P2P_FILE_BYTES = MAX_P2P_FILE_MB * 1024 * 1024;
-export const MAX_P2P_RELAY_MB = 50;
-export const MAX_P2P_RELAY_BYTES = MAX_P2P_RELAY_MB * 1024 * 1024;
 export const MAX_P2P_FILES = 20;
 export const P2P_CHUNK_BYTES = 64 * 1024;
 export const P2P_RELAY_CHUNK_BYTES = 56 * 1024;
