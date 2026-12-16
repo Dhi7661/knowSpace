@@ -252,7 +252,7 @@ describe('P2P WebRTC signaling API (ephemeral, unauthenticated)', () => {
       .send({ token: 'b'.repeat(32), kind: 'control', data: '{}' });
     expect(badRelay.status).toBe(403);
 
-    // Queue control + chunks until backpressure triggers (MAX_RELAY_QUEUE_ITEMS = 48)
+    // Queue control + chunks until backpressure triggers (MAX_RELAY_QUEUE_ITEMS = 32)
     const ctrlRes = await request(app)
       .post(`/api/p2p/rooms/${roomCode}/relay`)
       .set(CSRF)
@@ -260,7 +260,21 @@ describe('P2P WebRTC signaling API (ephemeral, unauthenticated)', () => {
     expect(ctrlRes.status).toBe(200);
     expect(ctrlRes.body.queued).toBe(true);
 
-    for (let i = 0; i < 47; i += 1) {
+    // Binary octet-stream chunk relay works without Base64 upload overhead
+    const binRes = await request(app)
+      .post(`/api/p2p/rooms/${roomCode}/relay`)
+      .set({
+        ...CSRF,
+        'Content-Type': 'application/octet-stream',
+        'X-P2P-Token': senderToken,
+        'X-P2P-File-Index': '0',
+        'X-P2P-Seq': '0',
+      })
+      .send(Buffer.from('hello-binary'));
+    expect(binRes.status).toBe(200);
+    expect(binRes.body.queued).toBe(true);
+
+    for (let i = 1; i < 31; i += 1) {
       const r = await request(app)
         .post(`/api/p2p/rooms/${roomCode}/relay`)
         .set(CSRF)
@@ -269,22 +283,23 @@ describe('P2P WebRTC signaling API (ephemeral, unauthenticated)', () => {
       expect(r.body.queued).toBe(true);
     }
 
-    // 49th item hits chunk queue limit -> queued: false (202) instead of dropping data
+    // 33rd item hits chunk queue limit -> queued: false (202) instead of dropping data
     const fullRes = await request(app)
       .post(`/api/p2p/rooms/${roomCode}/relay`)
       .set(CSRF)
-      .send({ token: senderToken, kind: 'chunk', fileIndex: 0, seq: 47, data: 'AAAA' });
+      .send({ token: senderToken, kind: 'chunk', fileIndex: 0, seq: 31, data: 'AAAA' });
     expect(fullRes.status).toBe(202);
     expect(fullRes.body.queued).toBe(false);
 
-    // Receiver drains up to 12 relay events per poll (plus signal event)
+    // Receiver drains up to 8 relay events per poll (plus signal event)
     const poll1 = await request(app).get(
       `/api/p2p/rooms/${roomCode}/poll?role=receiver&token=${receiverToken}`
     );
     expect(poll1.status).toBe(200);
     expect(poll1.body.events[0].event).toBe('signal');
     expect(poll1.body.events[0].data.type).toBe('relay_start');
-    expect(poll1.body.events.length).toBe(13); // 1 signal + 12 relay_msg
+    expect(poll1.body.events.length).toBe(9); // 1 signal + 8 relay_msg
+    expect(poll1.body.events[2].data.data).toBe(Buffer.from('hello-binary').toString('base64'));
   });
 });
 

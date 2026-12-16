@@ -3,8 +3,8 @@ import { apiFetch } from './api/client';
 export const MAX_P2P_FILE_MB = 200;
 export const MAX_P2P_FILE_BYTES = MAX_P2P_FILE_MB * 1024 * 1024;
 export const MAX_P2P_FILES = 20;
-export const P2P_CHUNK_BYTES = 64 * 1024;
-export const P2P_RELAY_CHUNK_BYTES = 56 * 1024;
+export const P2P_CHUNK_BYTES = 128 * 1024;
+export const P2P_RELAY_CHUNK_BYTES = 256 * 1024;
 export const P2P_ICE_TIMEOUT_MS = 12_000;
 
 export const P2P_ICE_SERVERS: RTCIceServer[] = [
@@ -126,6 +126,30 @@ export async function sendP2pRelay(
     {
       method: 'POST',
       body: JSON.stringify(body),
+    }
+  );
+}
+
+export async function sendP2pRelayBinary(
+  roomCode: string,
+  params: {
+    token: string;
+    fileIndex: number;
+    seq: number;
+    frame: ArrayBuffer;
+  }
+) {
+  return apiFetch<{ queued: boolean }>(
+    `/api/p2p/rooms/${encodeURIComponent(roomCode)}/relay`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-P2P-Token': params.token,
+        'X-P2P-File-Index': String(params.fileIndex),
+        'X-P2P-Seq': String(params.seq),
+      },
+      body: params.frame,
     }
   );
 }

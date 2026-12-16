@@ -29,7 +29,6 @@ import { useAuth } from '@/components/AuthProvider';
 import { ApiDocument, listAllDocuments } from '@/lib/api/documents';
 import { ApiError } from '@/lib/api/types';
 import {
-  arrayBufferToBase64,
   base64ToArrayBuffer,
   closeP2pRoom,
   computeSha256Hex,
@@ -53,6 +52,7 @@ import {
   P2pPolledEvent,
   pollP2pEvents,
   sendP2pRelay,
+  sendP2pRelayBinary,
   sendP2pSignal,
 } from '@/lib/p2p';
 
@@ -78,8 +78,9 @@ interface ReceivedFileItem {
   verified: boolean;
 }
 
-const BUFFER_LOW_THRESHOLD = 256 * 1024;
-const BUFFER_HIGH_WATERMARK = 1024 * 1024;
+const BUFFER_LOW_THRESHOLD = 1024 * 1024;
+const BUFFER_HIGH_WATERMARK = 4 * 1024 * 1024;
+const P2P_ENCRYPT_BATCH = 8;
 
 function parseKeyFromHash(hash: string): string {
   const cleaned = hash.startsWith('#') ? hash.slice(1) : hash;
@@ -214,7 +215,7 @@ function DirectShareContent() {
   const receiveCurrentFileBytesRef = useRef(0);
   const receiveDoneFilesRef = useRef(0);
   const receiveAesKeyRef = useRef<CryptoKey | null>(null);
-  const receiveMsgChainRef = useRef<Promise<void>>(Promise.resolve());
+  const inFlightDecryptsRef = useRef<Set<Promise<void>>>(new Set());
   const transferStartMsRef = useRef(0);
   const lastUiTickRef = useRef(0);
 
@@ -293,10 +294,12 @@ function DirectShareContent() {
 
       const tick = async () => {
         if (!pollActiveRef.current) return;
+        let hadEvents = false;
         try {
           const data = await pollP2pEvents(params.code, params.role, params.token);
           if (!pollActiveRef.current) return;
           consecutiveFailures = 0;
+          hadEvents = data.events.length > 0;
           for (const evt of data.events) {
             if (!pollActiveRef.current) return;
             await params.onEvent(evt);
@@ -321,9 +324,10 @@ function DirectShareContent() {
           }
         }
         if (pollActiveRef.current) {
+          const delayMs = hadEvents ? 0 : pollIntervalRef.current;
           pollTimerRef.current = window.setTimeout(() => {
             void tick();
-          }, pollIntervalRef.current);
+          }, delayMs);
         }
       };
 
@@ -400,7 +404,7 @@ function DirectShareContent() {
       receiveCurrentFileBytesRef.current = 0;
       receiveDoneFilesRef.current = 0;
       receiveAesKeyRef.current = null;
-      receiveMsgChainRef.current = Promise.resolve();
+      inFlightDecryptsRef.current.clear();
       setRoomCode('');
       setRoomPin('');
       setExpiresAt(null);
@@ -633,23 +637,32 @@ function DirectShareContent() {
             };
             dc.send(JSON.stringify(meta));
 
-            for (let seq = 0; seq < totalChunks; seq += 1) {
-              if (dc.readyState !== 'open') {
-                throw new Error('Peer connection closed while sending chunks.');
-              }
-              const start = seq * P2P_CHUNK_BYTES;
-              const end = Math.min(start + P2P_CHUNK_BYTES, buffer.byteLength);
-              const plainSlice = new Uint8Array(buffer, start, end - start);
-              const encryptedFrame = await encryptChunkFrame(aesKey, plainSlice);
+            for (let batchStart = 0; batchStart < totalChunks; batchStart += P2P_ENCRYPT_BATCH) {
+              const batchEnd = Math.min(batchStart + P2P_ENCRYPT_BATCH, totalChunks);
+              const encryptedBatch = await Promise.all(
+                Array.from({ length: batchEnd - batchStart }, async (_, offset) => {
+                  const seq = batchStart + offset;
+                  const start = seq * P2P_CHUNK_BYTES;
+                  const end = Math.min(start + P2P_CHUNK_BYTES, buffer.byteLength);
+                  const plainSlice = new Uint8Array(buffer, start, end - start);
+                  const frame = await encryptChunkFrame(aesKey, plainSlice);
+                  return { frame, plainLen: plainSlice.byteLength };
+                })
+              );
 
-              if (dc.bufferedAmount > BUFFER_HIGH_WATERMARK) {
-                await waitForBufferedAmountLow(dc);
+              for (const item of encryptedBatch) {
+                if (dc.readyState !== 'open') {
+                  throw new Error('Peer connection closed while sending chunks.');
+                }
+                if (dc.bufferedAmount > BUFFER_HIGH_WATERMARK) {
+                  await waitForBufferedAmountLow(dc);
+                }
+                dc.send(item.frame);
+                sentTotalBytes += item.plainLen;
               }
-              dc.send(encryptedFrame);
 
-              sentTotalBytes += plainSlice.byteLength;
               const now = performance.now();
-              if (now - lastTickMs >= 150 || seq === totalChunks - 1) {
+              if (now - lastTickMs >= 150 || batchEnd === totalChunks) {
                 lastTickMs = now;
                 const elapsedSec = Math.max((now - startMs) / 1000, 0.05);
                 setTransferredBytes(sentTotalBytes);
@@ -695,7 +708,7 @@ function DirectShareContent() {
           setStatusNote(
             'Direct path blocked by hotspot/NAT — switched to Encrypted Relay (E2EE)...'
           );
-          pollIntervalRef.current = 200;
+          pollIntervalRef.current = 120;
 
           await sendP2pSignal(room.roomCode, {
             token: room.senderToken,
@@ -751,9 +764,9 @@ function DirectShareContent() {
               data: JSON.stringify(meta),
             });
 
-            // Pipeline up to 3 chunk uploads concurrently (out-of-order safe via seq)
+            // Pipeline up to 6 binary chunk uploads concurrently (out-of-order safe via seq)
             let nextSeq = 0;
-            const workers = Array.from({ length: Math.min(3, totalChunks) }, async () => {
+            const workers = Array.from({ length: Math.min(6, totalChunks) }, async () => {
               while (!sessionAbortRef.current) {
                 const seq = nextSeq;
                 nextSeq += 1;
@@ -763,15 +776,17 @@ function DirectShareContent() {
                 const end = Math.min(start + P2P_RELAY_CHUNK_BYTES, buffer.byteLength);
                 const plainSlice = new Uint8Array(buffer, start, end - start);
                 const encryptedFrame = await encryptChunkFrame(aesKey, plainSlice);
-                const b64 = arrayBufferToBase64(encryptedFrame);
 
-                await sendRelayWithBackoff(room.roomCode, {
-                  token: room.senderToken,
-                  kind: 'chunk',
-                  fileIndex,
-                  seq,
-                  data: b64,
-                });
+                while (!sessionAbortRef.current) {
+                  const res = await sendP2pRelayBinary(room.roomCode, {
+                    token: room.senderToken,
+                    fileIndex,
+                    seq,
+                    frame: encryptedFrame,
+                  });
+                  if (res.queued) break;
+                  await sleep(100);
+                }
 
                 sentTotalBytes += plainSlice.byteLength;
                 const now = performance.now();
@@ -1050,6 +1065,10 @@ function DirectShareContent() {
           if (!meta || meta.fileIndex !== msg.fileIndex) return;
           setStatusNote(`Verifying SHA-256 for ${meta.name}...`);
 
+          while (inFlightDecryptsRef.current.size > 0) {
+            await Promise.all(Array.from(inFlightDecryptsRef.current));
+          }
+
           const combined = new Uint8Array(receiveCurrentFileBytesRef.current);
           let offset = 0;
           for (let seq = 0; seq < meta.totalChunks; seq += 1) {
@@ -1126,6 +1145,22 @@ function DirectShareContent() {
         }
       };
 
+      const launchDecrypt = (seq: number, frameBuffer: ArrayBuffer) => {
+        const task = processEncryptedChunk(seq, frameBuffer)
+          .catch((err) => {
+            if (sessionAbortRef.current) return;
+            setStatus('error');
+            setErrorMessage(
+              err instanceof Error ? err.message : 'Failed to decrypt incoming file.'
+            );
+            void cleanupTransport(true);
+          })
+          .finally(() => {
+            inFlightDecryptsRef.current.delete(task);
+          });
+        inFlightDecryptsRef.current.add(task);
+      };
+
       const setupIncomingChannel = (dc: RTCDataChannel) => {
         dc.binaryType = 'arraybuffer';
         dcRef.current = dc;
@@ -1135,28 +1170,23 @@ function DirectShareContent() {
         };
 
         dc.onmessage = (msgEvent) => {
-          // Serialize async decrypts + EOF so EOF never overtakes the last chunk
-          receiveMsgChainRef.current = receiveMsgChainRef.current
-            .then(async () => {
-              if (typeof msgEvent.data === 'string') {
-                const msg = JSON.parse(msgEvent.data) as P2pControlMessage;
-                await processControlMessage(msg);
-                return;
-              }
-              if (msgEvent.data instanceof ArrayBuffer) {
-                const seq = receiveDcSeqRef.current;
-                receiveDcSeqRef.current += 1;
-                await processEncryptedChunk(seq, msgEvent.data);
-              }
-            })
-            .catch((err) => {
+          if (typeof msgEvent.data === 'string') {
+            const msg = JSON.parse(msgEvent.data) as P2pControlMessage;
+            void processControlMessage(msg).catch((err) => {
               if (sessionAbortRef.current) return;
               setStatus('error');
               setErrorMessage(
-                err instanceof Error ? err.message : 'Failed to decrypt incoming file.'
+                err instanceof Error ? err.message : 'Failed to process incoming file.'
               );
               void cleanupTransport(true);
             });
+            return;
+          }
+          if (msgEvent.data instanceof ArrayBuffer) {
+            const seq = receiveDcSeqRef.current;
+            receiveDcSeqRef.current += 1;
+            launchDecrypt(seq, msgEvent.data);
+          }
         };
       };
 
@@ -1195,7 +1225,7 @@ function DirectShareContent() {
             if (data.type === 'relay_start') {
               closePeerOnly();
               setTransportMode('relay');
-              pollIntervalRef.current = 200;
+              pollIntervalRef.current = 120;
               setStatus('transferring');
               setStatusNote(
                 'Direct P2P blocked — receiving via Encrypted Relay (E2EE)...'
@@ -1232,7 +1262,7 @@ function DirectShareContent() {
 
           if (evt.event === 'relay_msg') {
             setTransportMode('relay');
-            pollIntervalRef.current = 200;
+            pollIntervalRef.current = 120;
             const payload = evt.data as {
               kind: 'control' | 'chunk';
               seq?: number;
@@ -1243,7 +1273,7 @@ function DirectShareContent() {
               await processControlMessage(msg);
             } else if (payload.kind === 'chunk' && typeof payload.seq === 'number') {
               const frameBuffer = base64ToArrayBuffer(payload.data);
-              await processEncryptedChunk(payload.seq, frameBuffer);
+              launchDecrypt(payload.seq, frameBuffer);
             }
             return;
           }

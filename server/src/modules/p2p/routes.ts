@@ -1,10 +1,11 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { AppError } from '../../lib/errors';
 import { validateBody, validateParams } from '../../middleware/validate';
 import {
   closeRoomBodySchema,
   joinRoomSchema,
+  relayBinaryHeadersSchema,
   relayBodySchema,
   roomCodeParamSchema,
   roomEventsQuerySchema,
@@ -132,15 +133,56 @@ export function createP2pRouter({
   router.post(
     '/rooms/:code/relay',
     validateParams(roomCodeParamSchema),
-    validateBody(relayBodySchema),
+    express.raw({ type: 'application/octet-stream', limit: '320kb' }),
     (req, res, next) => {
       try {
-        const result = store.relayPayload(req.params.code as string, req.body.token, {
-          kind: req.body.kind,
-          fileIndex: req.body.fileIndex,
-          seq: req.body.seq,
-          data: req.body.data,
-        });
+        if (req.is('application/octet-stream')) {
+          const parsedHeaders = relayBinaryHeadersSchema.safeParse({
+            token: req.get('X-P2P-Token'),
+            fileIndex: req.get('X-P2P-File-Index'),
+            seq: req.get('X-P2P-Seq'),
+          });
+          if (!parsedHeaders.success) {
+            const msg = parsedHeaders.error.issues
+              .map((i) => `${i.path.join('.') || 'header'}: ${i.message}`)
+              .join('; ');
+            return next(new AppError(400, 'VALIDATION_ERROR', msg));
+          }
+          if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+            return next(new AppError(400, 'VALIDATION_ERROR', 'Empty binary relay chunk.'));
+          }
+          const result = store.relayPayload(
+            req.params.code as string,
+            parsedHeaders.data.token,
+            {
+              kind: 'chunk',
+              fileIndex: parsedHeaders.data.fileIndex,
+              seq: parsedHeaders.data.seq,
+              data: req.body.toString('base64'),
+            }
+          );
+          res.status(result.queued ? 200 : 202).json(result);
+          return;
+        }
+
+        const parsedBody = relayBodySchema.safeParse(req.body);
+        if (!parsedBody.success) {
+          const msg = parsedBody.error.issues
+            .map((i) => `${i.path.join('.') || 'body'}: ${i.message}`)
+            .join('; ');
+          return next(new AppError(400, 'VALIDATION_ERROR', msg));
+        }
+
+        const result = store.relayPayload(
+          req.params.code as string,
+          parsedBody.data.token,
+          {
+            kind: parsedBody.data.kind,
+            fileIndex: parsedBody.data.fileIndex,
+            seq: parsedBody.data.seq,
+            data: parsedBody.data.data,
+          }
+        );
         res.status(result.queued ? 200 : 202).json(result);
       } catch (err) {
         next(err);
@@ -165,15 +207,56 @@ export function createP2pRouter({
   router.post(
     '/rooms/:code/relay',
     validateParams(roomCodeParamSchema),
-    validateBody(relayBodySchema),
+    express.raw({ type: 'application/octet-stream', limit: '320kb' }),
     (req, res, next) => {
       try {
-        const result = store.relayPayload(req.params.code as string, req.body.token, {
-          kind: req.body.kind,
-          fileIndex: req.body.fileIndex,
-          seq: req.body.seq,
-          data: req.body.data,
-        });
+        if (req.is('application/octet-stream')) {
+          const parsedHeaders = relayBinaryHeadersSchema.safeParse({
+            token: req.get('X-P2P-Token'),
+            fileIndex: req.get('X-P2P-File-Index'),
+            seq: req.get('X-P2P-Seq'),
+          });
+          if (!parsedHeaders.success) {
+            const msg = parsedHeaders.error.issues
+              .map((i) => `${i.path.join('.') || 'header'}: ${i.message}`)
+              .join('; ');
+            return next(new AppError(400, 'VALIDATION_ERROR', msg));
+          }
+          if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+            return next(new AppError(400, 'VALIDATION_ERROR', 'Empty binary relay chunk.'));
+          }
+          const result = store.relayPayload(
+            req.params.code as string,
+            parsedHeaders.data.token,
+            {
+              kind: 'chunk',
+              fileIndex: parsedHeaders.data.fileIndex,
+              seq: parsedHeaders.data.seq,
+              data: req.body.toString('base64'),
+            }
+          );
+          res.status(result.queued ? 200 : 202).json(result);
+          return;
+        }
+
+        const parsedBody = relayBodySchema.safeParse(req.body);
+        if (!parsedBody.success) {
+          const msg = parsedBody.error.issues
+            .map((i) => `${i.path.join('.') || 'body'}: ${i.message}`)
+            .join('; ');
+          return next(new AppError(400, 'VALIDATION_ERROR', msg));
+        }
+
+        const result = store.relayPayload(
+          req.params.code as string,
+          parsedBody.data.token,
+          {
+            kind: parsedBody.data.kind,
+            fileIndex: parsedBody.data.fileIndex,
+            seq: parsedBody.data.seq,
+            data: parsedBody.data.data,
+          }
+        );
         res.status(result.queued ? 200 : 202).json(result);
       } catch (err) {
         next(err);
