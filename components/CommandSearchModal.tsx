@@ -2,17 +2,18 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FileText, FolderOpen, MessageSquare, Search, StickyNote, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { FileText, FolderOpen, MessageSquare, Search, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useKnowSpace } from './KnowSpaceProvider';
 
 export function CommandSearchModal() {
+  const router = useRouter();
   const {
     isCommandSearchOpen,
     closeCommandSearch,
     documents,
     workspaces,
-    notes,
     chats,
   } = useKnowSpace();
 
@@ -26,32 +27,24 @@ export function CommandSearchModal() {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     const matchedDocs = documents
-      .filter(
-        (d) =>
-          !q ||
-          d.title.toLowerCase().includes(q) ||
-          d.pages.some((p) =>
-            p.paragraphs.some((para) => para.toLowerCase().includes(q))
-          )
-      )
+      .filter((d) => !q || d.title.toLowerCase().includes(q))
       .slice(0, 5);
     const matchedWorkspaces = workspaces
       .filter((w) => !q || w.name.toLowerCase().includes(q) || w.description.toLowerCase().includes(q))
-      .slice(0, 3);
-    const matchedNotes = notes
-      .filter(
-        (n) =>
-          !q ||
-          n.title.toLowerCase().includes(q) ||
-          n.body.toLowerCase().includes(q)
-      )
       .slice(0, 3);
     const matchedChats = chats
       .filter((c) => !q || c.title.toLowerCase().includes(q))
       .slice(0, 3);
 
-    return { matchedDocs, matchedWorkspaces, matchedNotes, matchedChats };
-  }, [query, documents, workspaces, notes, chats]);
+    return { matchedDocs, matchedWorkspaces, matchedChats };
+  }, [query, documents, workspaces, chats]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    handleClose();
+    router.push(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : '/search');
+  };
 
   return (
     <AnimatePresence>
@@ -60,7 +53,7 @@ export function CommandSearchModal() {
           className="fixed inset-0 z-50 flex items-start justify-center pt-16 px-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Global search"
+          aria-label="Quick jump and Find Document"
         >
           <motion.div
             initial={{ opacity: 0 }}
@@ -76,14 +69,17 @@ export function CommandSearchModal() {
             transition={{ duration: 0.16 }}
             className="relative z-10 w-full max-w-xl bg-surface-container border border-outline-variant rounded-md overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-outline-variant flex items-center gap-3">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="px-4 py-3 border-b border-outline-variant flex items-center gap-3"
+            >
               <Search className="w-4 h-4 text-on-surface-variant shrink-0" />
               <input
                 type="search"
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search documents, workspaces, notes, or chat threads..."
+                placeholder="Type a file name or press Enter to search inside contents..."
                 className="flex-1 bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none"
               />
               <button
@@ -94,9 +90,26 @@ export function CommandSearchModal() {
               >
                 <X className="w-4 h-4" />
               </button>
-            </div>
+            </form>
 
             <div className="max-h-96 overflow-y-auto divide-y divide-outline-variant">
+              {query.trim().length >= 3 && (
+                <div className="p-2 bg-moss-tint/40">
+                  <Link
+                    href={`/search?q=${encodeURIComponent(query.trim())}`}
+                    onClick={handleClose}
+                    className="flex items-center justify-between gap-3 px-2.5 py-2 rounded hover:bg-moss-tint"
+                  >
+                    <span className="text-xs font-medium text-primary">
+                      Find documents matching description: &ldquo;{query.trim()}&rdquo;
+                    </span>
+                    <span className="font-mono text-[11px] text-on-surface-variant shrink-0">
+                      Enter ↵
+                    </span>
+                  </Link>
+                </div>
+              )}
+
               {results.matchedDocs.length > 0 && (
                 <div className="p-2">
                   <p className="px-2.5 py-1 text-[11px] font-medium uppercase text-on-surface-variant">
@@ -141,34 +154,8 @@ export function CommandSearchModal() {
                           {ws.name}
                         </span>
                       </div>
-                      <span className="text-xs text-on-surface-variant shrink-0">
-                        {ws.visibility}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-
-              {results.matchedNotes.length > 0 && (
-                <div className="p-2">
-                  <p className="px-2.5 py-1 text-[11px] font-medium uppercase text-on-surface-variant">
-                    Notes
-                  </p>
-                  {results.matchedNotes.map((note) => (
-                    <Link
-                      key={note.id}
-                      href={`/notes?noteId=${note.id}`}
-                      onClick={handleClose}
-                      className="flex items-center justify-between gap-3 px-2.5 py-2 rounded hover:bg-moss-tint"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <StickyNote className="w-4 h-4 text-accent shrink-0" />
-                        <span className="text-sm font-medium text-on-surface truncate">
-                          {note.title}
-                        </span>
-                      </div>
-                      <span className="text-xs text-on-surface-variant shrink-0">
-                        {note.updatedLabel}
+                      <span className="font-mono text-[11px] text-on-surface-variant shrink-0">
+                        {ws.documentCount ?? 0} docs
                       </span>
                     </Link>
                   ))}
@@ -203,10 +190,9 @@ export function CommandSearchModal() {
 
               {results.matchedDocs.length === 0 &&
                 results.matchedWorkspaces.length === 0 &&
-                results.matchedNotes.length === 0 &&
                 results.matchedChats.length === 0 && (
                   <div className="p-8 text-center text-sm text-on-surface-variant">
-                    No matching documents, workspaces, notes, or conversations found.
+                    No matching file titles found. Press Enter to search inside document contents.
                   </div>
                 )}
             </div>
@@ -217,7 +203,7 @@ export function CommandSearchModal() {
                 onClick={handleClose}
                 className="text-xs font-medium text-primary hover:underline"
               >
-                Open full search view
+                Open Find Document page
               </Link>
               <span className="font-mono text-[11px] text-on-surface-variant">ESC to close</span>
             </div>

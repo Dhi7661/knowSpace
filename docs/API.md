@@ -35,6 +35,7 @@ This file mirrors section 9 of the build plan. When the routes exist, the server
 | POST | `/api/workspaces/:id/documents` | multipart field `file` | 202 `{ document }` | 409 if the same hash exists in this workspace |
 | GET | `/api/workspaces/:id/documents` | none | 200 `{ documents }` | Includes status |
 | GET | `/api/documents` | none | 200 `{ documents }` | All documents owned by the caller |
+| POST | `/api/documents/find` | query, workspaceId?, limit? | 200 `{ matches }` | Hybrid semantic + keyword search across owner's READY documents |
 | GET | `/api/documents/:id` | none | 200 `{ document }` | Polled during processing |
 | GET | `/api/documents/:id/file` | none | Binary stream | Authenticated download |
 | GET | `/api/documents/:id/chunks` | none | 200 `{ chunks }` | Ordered chunks for the document viewer |

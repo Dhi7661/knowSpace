@@ -106,9 +106,18 @@ export default function DocumentLibraryPage() {
             Browse, filter, and manage all indexed files across your workspaces.
           </p>
         </div>
-        <span className="font-mono text-xs px-2.5 py-1 rounded bg-surface-container border border-outline-variant text-on-surface tabular-nums self-start sm:self-auto">
-          {documents.length} documents
-        </span>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link
+            href="/search"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-outline-variant bg-surface-container text-xs font-medium text-primary hover:bg-moss-tint whitespace-nowrap"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>Forgot name? Find by contents</span>
+          </Link>
+          <span className="font-mono text-xs px-2.5 py-1 rounded bg-surface-container border border-outline-variant text-on-surface tabular-nums">
+            {documents.length} documents
+          </span>
+        </div>
       </section>
 
       {/* Filter Bar */}

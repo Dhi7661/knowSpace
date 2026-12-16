@@ -88,7 +88,7 @@ const NAV_ITEMS = [
     ? [
         {
           href: '/search',
-          label: 'Search',
+          label: 'Find Document',
           icon: Search,
           match: (p: string) => p.startsWith('/search'),
         },
@@ -395,7 +395,7 @@ export function AppShell({
               >
                 <span className="flex items-center gap-2 truncate">
                   <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Search documents, notes, or citations...</span>
+                  <span className="truncate">Find a document by describing its contents...</span>
                 </span>
                 <span className="font-mono text-[11px] px-1.5 py-0.5 rounded-sm bg-surface-container border border-outline-variant shrink-0">
                   ⌘K
