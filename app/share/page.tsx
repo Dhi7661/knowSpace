@@ -390,7 +390,7 @@ function DirectShareContent() {
       setStatusNote('Waiting for the receiver to open the link and enter the PIN...');
 
       const es = new EventSource(
-        `/api/p2p/rooms/${encodeURIComponent(room.roomCode)}/events?token=${encodeURIComponent(
+        `/api/p2p/rooms/${encodeURIComponent(room.roomCode)}/events?role=sender&token=${encodeURIComponent(
           room.senderToken
         )}`
       );
@@ -512,7 +512,7 @@ function DirectShareContent() {
         });
       };
 
-      es.addEventListener('peer-joined', () => {
+      es.addEventListener('peer_joined', () => {
         void startPeerOffer().catch((err) => {
           setStatus('error');
           setErrorMessage(
@@ -545,7 +545,7 @@ function DirectShareContent() {
         })();
       });
 
-      es.addEventListener('room-closed', () => {
+      es.addEventListener('room_closed', () => {
         if (!completedRef.current) {
           setStatus('error');
           setErrorMessage('This share room expired or was closed.');
@@ -612,7 +612,7 @@ function DirectShareContent() {
       setStatusNote('PIN verified. Establishing direct encrypted connection...');
 
       const es = new EventSource(
-        `/api/p2p/rooms/${encodeURIComponent(code)}/events?token=${encodeURIComponent(
+        `/api/p2p/rooms/${encodeURIComponent(code)}/events?role=receiver&token=${encodeURIComponent(
           joined.receiverToken
         )}`
       );
@@ -773,7 +773,7 @@ function DirectShareContent() {
         });
       });
 
-      es.addEventListener('room-closed', () => {
+      es.addEventListener('room_closed', () => {
         if (!completedRef.current) {
           setStatus('error');
           setErrorMessage('Sender closed the session or the room expired.');

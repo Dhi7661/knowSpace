@@ -20,7 +20,7 @@ export const joinRoomSchema = z
 
 export const roomEventsQuerySchema = z
   .object({
-    role: z.enum(['sender', 'receiver']),
+    role: z.enum(['sender', 'receiver']).optional(),
     token: z.string().trim().min(16, 'Invalid peer token.').max(128),
   })
   .strict();

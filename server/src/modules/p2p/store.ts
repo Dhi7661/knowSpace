@@ -186,14 +186,21 @@ export class P2pRoomStore {
 
   attachEventStream(
     code: string,
-    role: PeerRole,
+    role: PeerRole | undefined,
     token: string,
     res: Response
   ): () => void {
     const room = this.getActiveRoom(code);
-    const expectedToken = role === 'sender' ? room.senderToken : room.receiverToken;
-    if (!expectedToken || !tokensEqual(token, expectedToken)) {
+    const isSender = tokensEqual(token, room.senderToken);
+    const isReceiver = room.receiverToken ? tokensEqual(token, room.receiverToken) : false;
+
+    if (!isSender && !isReceiver) {
       throw new AppError(403, 'FORBIDDEN', 'Invalid peer credentials for this share room.');
+    }
+
+    const resolvedRole: PeerRole = isSender ? 'sender' : 'receiver';
+    if (role && role !== resolvedRole) {
+      throw new AppError(403, 'FORBIDDEN', 'Invalid peer role for this share room.');
     }
 
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -202,23 +209,23 @@ export class P2pRoomStore {
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
-    const prevStream = role === 'sender' ? room.senderStream : room.receiverStream;
+    const prevStream = resolvedRole === 'sender' ? room.senderStream : room.receiverStream;
     if (prevStream && !prevStream.writableEnded) {
       prevStream.end();
     }
 
-    if (role === 'sender') {
+    if (resolvedRole === 'sender') {
       room.senderStream = res;
     } else {
       room.receiverStream = res;
     }
 
     writeSseEvent(res, 'ready', {
-      role,
+      role: resolvedRole,
       expiresAt: new Date(room.expiresAt).toISOString(),
     });
 
-    const queue = role === 'sender' ? room.senderQueue : room.receiverQueue;
+    const queue = resolvedRole === 'sender' ? room.senderQueue : room.receiverQueue;
     while (queue.length > 0) {
       const next = queue.shift()!;
       writeSseEvent(res, next.event, next.data);
@@ -235,9 +242,9 @@ export class P2pRoomStore {
       clearInterval(heartbeat);
       const current = this.rooms.get(code);
       if (!current) return;
-      if (role === 'sender' && current.senderStream === res) {
+      if (resolvedRole === 'sender' && current.senderStream === res) {
         current.senderStream = null;
-      } else if (role === 'receiver' && current.receiverStream === res) {
+      } else if (resolvedRole === 'receiver' && current.receiverStream === res) {
         current.receiverStream = null;
       }
     };
