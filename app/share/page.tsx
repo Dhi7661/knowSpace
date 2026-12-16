@@ -43,8 +43,6 @@ import {
   MAX_P2P_FILE_BYTES,
   MAX_P2P_FILE_MB,
   MAX_P2P_FILES,
-  MAX_P2P_RELAY_BYTES,
-  MAX_P2P_RELAY_MB,
   P2P_CHUNK_BYTES,
   P2P_ICE_SERVERS,
   P2P_ICE_TIMEOUT_MS,
@@ -690,17 +688,6 @@ function DirectShareContent() {
         if (fallbackTriggeredRef.current || sessionAbortRef.current) return;
         fallbackTriggeredRef.current = true;
         closePeerOnly();
-
-        if (batchTotalBytes > MAX_P2P_RELAY_BYTES) {
-          setStatus('error');
-          setErrorMessage(
-            `Direct P2P path was blocked by this hotspot/firewall. Encrypted Relay Fallback supports up to ${MAX_P2P_RELAY_MB} MB total (your batch is ${formatBytes(
-              batchTotalBytes
-            )}). Switch to Home Wi-Fi or send under ${MAX_P2P_RELAY_MB} MB.`
-          );
-          await cleanupTransport(true);
-          return;
-        }
 
         try {
           setTransportMode('relay');
@@ -1434,8 +1421,8 @@ function DirectShareContent() {
                     </div>
                     <p className="text-xs text-on-surface-variant">
                       {selectedFiles.length > 0
-                        ? `${formatBytes(totalSelectedBytes)} total · Up to ${MAX_P2P_FILE_MB} MB direct (${MAX_P2P_RELAY_MB} MB via hotspot relay)`
-                        : `PDF, DOCX, TXT, MD, ZIP, images · up to ${MAX_P2P_FILES} files (${MAX_P2P_FILE_MB} MB direct, ${MAX_P2P_RELAY_MB} MB relay)`}
+                        ? `${formatBytes(totalSelectedBytes)} total · Up to ${MAX_P2P_FILE_MB} MB`
+                        : `PDF, DOCX, TXT, MD, ZIP, images · up to ${MAX_P2P_FILES} files (${MAX_P2P_FILE_MB} MB total)`}
                     </p>
                   </label>
 
