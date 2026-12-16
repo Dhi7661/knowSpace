@@ -19,6 +19,7 @@ import {
   createWorkspaceDocumentsRouter,
 } from './modules/documents/routes';
 import { IngestionQueue } from './modules/ingestion/queue';
+import { createP2pRouter } from './modules/p2p/routes';
 import {
   createDocumentToolsRouter,
   createQuizzesRouter,
@@ -163,6 +164,7 @@ export function createApp({
   );
   app.use('/api/messages', createMessagesRouter(jwtSecret));
   app.use('/api/usage', createUsageRouter(jwtSecret));
+  app.use('/api/p2p', createP2pRouter({ isTest }));
 
   app.use((_req: Request, res: Response) => {
     res.status(404).json({

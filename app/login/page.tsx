@@ -136,6 +136,10 @@ export default function LoginPage() {
           <Link href="/privacy" className="text-on-surface-variant hover:text-on-surface underline">
             Privacy
           </Link>
+          {' · '}
+          <Link href="/share" className="text-primary font-medium hover:underline">
+            Direct P2P Share (no sign-in)
+          </Link>
         </p>
       </div>
     </div>

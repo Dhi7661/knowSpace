@@ -55,6 +55,11 @@ This file mirrors section 9 of the build plan. When the routes exist, the server
 | POST | `/api/quizzes/:id/attempts` | answers | 200 `{ score, total, results }` | Results include the correct answer and explanation |
 | GET | `/api/usage` | none | 200 `{ totals, byDay }` | From stored token counts |
 | GET | `/api/health` | none | 200 `{ status: "ok" }` | |
+| POST | `/api/p2p/rooms` | none | 201 `{ roomCode, pin, senderToken, expiresAt }` | Public ephemeral WebRTC signaling room (10-min TTL, rate-limited 30/15m) |
+| POST | `/api/p2p/rooms/:code/join` | `{ pin }` | 200 `{ receiverToken, expiresAt }` | Public PIN verification; locks & deletes room after 5 failed attempts; 409 if occupied |
+| GET | `/api/p2p/rooms/:code/events` | query `token` | 200 SSE stream | Ephemeral signaling events (`ready`, `peer-joined`, `signal`, `room-closed`) |
+| POST | `/api/p2p/rooms/:code/signal` | `{ token, type, payload }` | 202 `{ ok: true }` | Relays encrypted SDP/ICE messages to peer (`offer`, `answer`, `ice`) |
+| DELETE | `/api/p2p/rooms/:code` | `{ token }` | 204 | Closes ephemeral P2P signaling room immediately |
 
 ## Chat stream (SSE)
 

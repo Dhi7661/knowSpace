@@ -17,6 +17,7 @@ import {
   NotebookPen,
   Search,
   Settings,
+  Share2,
   Sparkles,
   Upload,
   X,
@@ -94,6 +95,12 @@ const NAV_ITEMS = [
         },
       ]
     : []),
+  {
+    href: '/share',
+    label: 'Direct Share',
+    icon: Share2,
+    match: (p: string) => p.startsWith('/share'),
+  },
   {
     href: FEATURES.aiSettings ? '/settings/ai' : '/settings/account',
     label: 'Settings',
