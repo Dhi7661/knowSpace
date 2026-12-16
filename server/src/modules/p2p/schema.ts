@@ -39,9 +39,15 @@ export const relayBodySchema = z
     kind: z.enum(['control', 'chunk']),
     fileIndex: z.number().int().min(0).max(19).optional(),
     seq: z.number().int().min(0).max(100_000).optional(),
-    data: z.string().min(1).max(95_000),
+    data: z.string().min(1).max(360_000),
   })
   .strict();
+
+export const relayBinaryHeadersSchema = z.object({
+  token: z.string().trim().min(16, 'Invalid peer token.').max(128),
+  fileIndex: z.coerce.number().int().min(0).max(19),
+  seq: z.coerce.number().int().min(0).max(100_000),
+});
 
 export const closeRoomBodySchema = z
   .object({

@@ -60,7 +60,7 @@ This file mirrors section 9 of the build plan. When the routes exist, the server
 | GET | `/api/p2p/rooms/:code/events` | query `token` (+ optional `role`) | 200 SSE stream | Ephemeral signaling events (`ready`, `peer_joined`, `signal`, `room_closed`) |
 | GET | `/api/p2p/rooms/:code/poll` | query `token` (+ optional `role`) | 200 `{ role, expiresAt, events }` | Short-lived JSON polling alternative returning queued signaling events |
 | POST | `/api/p2p/rooms/:code/signal` | `{ token, type, payload }` | 204 | Relays encrypted SDP/ICE/relay_start messages to peer |
-| POST | `/api/p2p/rooms/:code/relay` | `{ token, kind, data, fileIndex?, seq? }` | 200/202 `{ queued }` | In-memory E2EE relay fallback (zero disk/DB, bounded backpressure queue) |
+| POST | `/api/p2p/rooms/:code/relay` | JSON `{ token, kind, data, ... }` or binary `application/octet-stream` | 200/202 `{ queued }` | In-memory E2EE relay fallback (zero disk/DB, bounded backpressure queue) |
 | DELETE | `/api/p2p/rooms/:code` | `{ token }` | 204 | Closes ephemeral P2P signaling room immediately |
 
 ## Chat stream (SSE)
