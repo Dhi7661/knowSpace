@@ -1,0 +1,115 @@
+import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { validateBody, validateParams } from '../../middleware/validate';
+import {
+  closeRoomBodySchema,
+  joinRoomSchema,
+  roomCodeParamSchema,
+  roomEventsQuerySchema,
+  signalBodySchema,
+} from './schema';
+import { P2pRoomStore } from './store';
+
+export interface P2pRouterOptions {
+  isTest?: boolean;
+  roomRateLimitPer15Min?: number;
+}
+
+export function createP2pRouter({
+  isTest = false,
+  roomRateLimitPer15Min = 30,
+}: P2pRouterOptions = {}) {
+  const router = Router();
+  const store = new P2pRoomStore();
+
+  const createLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: roomRateLimitPer15Min,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => Boolean(isTest),
+    message: {
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many P2P share rooms created. Please wait a few minutes.',
+      },
+    },
+  });
+
+  // Public (no login required): signaling only; zero file bytes touch the server.
+  router.post('/rooms', createLimiter, (_req, res, next) => {
+    try {
+      const created = store.createRoom();
+      res.status(201).json(created);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/rooms/:code/join',
+    validateParams(roomCodeParamSchema),
+    validateBody(joinRoomSchema),
+    (req, res, next) => {
+      try {
+        const joined = store.joinRoom(req.params.code as string, req.body.pin);
+        res.status(200).json(joined);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/rooms/:code/events',
+    validateParams(roomCodeParamSchema),
+    (req, res, next) => {
+      try {
+        const parsedQuery = roomEventsQuerySchema.parse(req.query);
+        const detach = store.attachEventStream(
+          req.params.code as string,
+          parsedQuery.role,
+          parsedQuery.token,
+          res
+        );
+        req.on('close', detach);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/rooms/:code/signal',
+    validateParams(roomCodeParamSchema),
+    validateBody(signalBodySchema),
+    (req, res, next) => {
+      try {
+        store.relaySignal(req.params.code as string, req.body.token, {
+          type: req.body.type,
+          payload: req.body.payload,
+        });
+        res.status(204).send();
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.delete(
+    '/rooms/:code',
+    validateParams(roomCodeParamSchema),
+    validateBody(closeRoomBodySchema),
+    (req, res, next) => {
+      try {
+        store.closeRoom(req.params.code as string, req.body.token);
+        res.status(204).send();
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  return router;
+}
+

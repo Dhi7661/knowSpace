@@ -6,7 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { AuthUser, deleteAccount, getMe, logout } from '@/lib/api/auth';
 import { ApiError } from '@/lib/api/types';
 
-const PUBLIC_ROUTES = new Set(['/login', '/register', '/privacy']);
+const PUBLIC_ROUTES = new Set(['/login', '/register', '/privacy', '/share']);
 const GUEST_ONLY_ROUTES = new Set(['/login', '/register']);
 const SESSION_USER_HINT_KEY = 'knowspace_session_user_hint';
 
