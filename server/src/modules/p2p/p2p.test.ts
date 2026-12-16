@@ -223,5 +223,68 @@ describe('P2P WebRTC signaling API (ephemeral, unauthenticated)', () => {
     expect(receiverPoll.body.events[0].event).toBe('signal');
     expect(receiverPoll.body.events[0].data.payload.sdp).toBe('poll-offer');
   });
+
+  it('relays E2EE fallback control and chunks with backpressure and drains via poll', async () => {
+    const createRes = await request(app).post('/api/p2p/rooms').set(CSRF);
+    const { roomCode, pin, senderToken } = createRes.body as {
+      roomCode: string;
+      pin: string;
+      senderToken: string;
+    };
+
+    const joinRes = await request(app)
+      .post(`/api/p2p/rooms/${roomCode}/join`)
+      .set(CSRF)
+      .send({ pin });
+    const { receiverToken } = joinRes.body as { receiverToken: string };
+
+    // Notify relay_start
+    const sigRes = await request(app)
+      .post(`/api/p2p/rooms/${roomCode}/signal`)
+      .set(CSRF)
+      .send({ token: senderToken, type: 'relay_start', payload: {} });
+    expect(sigRes.status).toBe(204);
+
+    // Invalid token rejected
+    const badRelay = await request(app)
+      .post(`/api/p2p/rooms/${roomCode}/relay`)
+      .set(CSRF)
+      .send({ token: 'b'.repeat(32), kind: 'control', data: '{}' });
+    expect(badRelay.status).toBe(403);
+
+    // Queue control + chunks until backpressure triggers (MAX_RELAY_QUEUE_ITEMS = 48)
+    const ctrlRes = await request(app)
+      .post(`/api/p2p/rooms/${roomCode}/relay`)
+      .set(CSRF)
+      .send({ token: senderToken, kind: 'control', fileIndex: 0, data: '{"type":"meta"}' });
+    expect(ctrlRes.status).toBe(200);
+    expect(ctrlRes.body.queued).toBe(true);
+
+    for (let i = 0; i < 47; i += 1) {
+      const r = await request(app)
+        .post(`/api/p2p/rooms/${roomCode}/relay`)
+        .set(CSRF)
+        .send({ token: senderToken, kind: 'chunk', fileIndex: 0, seq: i, data: 'AAAA' });
+      expect(r.status).toBe(200);
+      expect(r.body.queued).toBe(true);
+    }
+
+    // 49th item hits chunk queue limit -> queued: false (202) instead of dropping data
+    const fullRes = await request(app)
+      .post(`/api/p2p/rooms/${roomCode}/relay`)
+      .set(CSRF)
+      .send({ token: senderToken, kind: 'chunk', fileIndex: 0, seq: 47, data: 'AAAA' });
+    expect(fullRes.status).toBe(202);
+    expect(fullRes.body.queued).toBe(false);
+
+    // Receiver drains up to 12 relay events per poll (plus signal event)
+    const poll1 = await request(app).get(
+      `/api/p2p/rooms/${roomCode}/poll?role=receiver&token=${receiverToken}`
+    );
+    expect(poll1.status).toBe(200);
+    expect(poll1.body.events[0].event).toBe('signal');
+    expect(poll1.body.events[0].data.type).toBe('relay_start');
+    expect(poll1.body.events.length).toBe(13); // 1 signal + 12 relay_msg
+  });
 });
 

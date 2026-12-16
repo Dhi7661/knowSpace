@@ -28,8 +28,18 @@ export const roomEventsQuerySchema = z
 export const signalBodySchema = z
   .object({
     token: z.string().trim().min(16, 'Invalid peer token.').max(128),
-    type: z.enum(['offer', 'answer', 'ice']),
+    type: z.enum(['offer', 'answer', 'ice', 'relay_start']),
     payload: z.record(z.unknown()),
+  })
+  .strict();
+
+export const relayBodySchema = z
+  .object({
+    token: z.string().trim().min(16, 'Invalid peer token.').max(128),
+    kind: z.enum(['control', 'chunk']),
+    fileIndex: z.number().int().min(0).max(19).optional(),
+    seq: z.number().int().min(0).max(100_000).optional(),
+    data: z.string().min(1).max(95_000),
   })
   .strict();
 

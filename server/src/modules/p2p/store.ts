@@ -3,9 +3,12 @@ import { Response } from 'express';
 import { AppError } from '../../lib/errors';
 
 const ROOM_TTL_MS = 10 * 60 * 1000;
+const RELAY_SLIDING_EXTENSION_MS = 2 * 60 * 1000;
 const MAX_ACTIVE_ROOMS = 500;
 const MAX_FAILED_PIN_ATTEMPTS = 5;
 const MAX_QUEUED_EVENTS_PER_PEER = 64;
+const MAX_RELAY_QUEUE_ITEMS = 48;
+const MAX_RELAY_DRAIN_PER_POLL = 12;
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export type PeerRole = 'sender' | 'receiver';
@@ -26,6 +29,8 @@ interface RoomRecord {
   receiverStream: Response | null;
   senderQueue: QueuedRoomEvent[];
   receiverQueue: QueuedRoomEvent[];
+  senderRelayQueue: QueuedRoomEvent[];
+  receiverRelayQueue: QueuedRoomEvent[];
 }
 
 function generateRoomCode(length = 8): string {
@@ -140,6 +145,8 @@ export class P2pRoomStore {
       receiverStream: null,
       senderQueue: [],
       receiverQueue: [],
+      senderRelayQueue: [],
+      receiverRelayQueue: [],
     });
 
     return {
@@ -273,7 +280,11 @@ export class P2pRoomStore {
     }
 
     const queue = resolvedRole === 'sender' ? room.senderQueue : room.receiverQueue;
-    const events = queue.splice(0, queue.length);
+    const relayQueue =
+      resolvedRole === 'sender' ? room.senderRelayQueue : room.receiverRelayQueue;
+    const signalEvents = queue.splice(0, queue.length);
+    const relayEvents = relayQueue.splice(0, MAX_RELAY_DRAIN_PER_POLL);
+    const events = [...signalEvents, ...relayEvents];
     return {
       role: resolvedRole,
       expiresAt: new Date(room.expiresAt).toISOString(),
@@ -284,7 +295,7 @@ export class P2pRoomStore {
   relaySignal(
     code: string,
     token: string,
-    signal: { type: 'offer' | 'answer' | 'ice'; payload: Record<string, unknown> }
+    signal: { type: 'offer' | 'answer' | 'ice' | 'relay_start'; payload: Record<string, unknown> }
   ): void {
     const room = this.getActiveRoom(code);
     if (tokensEqual(token, room.senderToken)) {
@@ -306,6 +317,52 @@ export class P2pRoomStore {
     }
 
     throw new AppError(403, 'FORBIDDEN', 'Invalid peer credentials for this share room.');
+  }
+
+  relayPayload(
+    code: string,
+    token: string,
+    body: {
+      kind: 'control' | 'chunk';
+      fileIndex?: number;
+      seq?: number;
+      data: string;
+    }
+  ): { queued: boolean } {
+    const room = this.getActiveRoom(code);
+    const isSender = tokensEqual(token, room.senderToken);
+    const isReceiver = room.receiverToken ? tokensEqual(token, room.receiverToken) : false;
+
+    if (!isSender && !isReceiver) {
+      throw new AppError(403, 'FORBIDDEN', 'Invalid peer credentials for this share room.');
+    }
+
+    // Extend TTL slightly while active encrypted relay transfer is running
+    room.expiresAt = Math.max(room.expiresAt, Date.now() + RELAY_SLIDING_EXTENSION_MS);
+
+    const targetRole: PeerRole = isSender ? 'receiver' : 'sender';
+    const targetQueue =
+      targetRole === 'sender' ? room.senderRelayQueue : room.receiverRelayQueue;
+
+    if (body.kind === 'chunk' && targetQueue.length >= MAX_RELAY_QUEUE_ITEMS) {
+      return { queued: false };
+    }
+
+    if (targetQueue.length >= MAX_RELAY_QUEUE_ITEMS + 32) {
+      return { queued: false };
+    }
+
+    targetQueue.push({
+      event: 'relay_msg',
+      data: {
+        from: isSender ? 'sender' : 'receiver',
+        kind: body.kind,
+        fileIndex: body.fileIndex,
+        seq: body.seq,
+        data: body.data,
+      },
+    });
+    return { queued: true };
   }
 
   closeRoom(code: string, token: string): void {
