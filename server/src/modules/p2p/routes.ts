@@ -5,6 +5,7 @@ import { validateBody, validateParams } from '../../middleware/validate';
 import {
   closeRoomBodySchema,
   joinRoomSchema,
+  relayBodySchema,
   roomCodeParamSchema,
   roomEventsQuerySchema,
   signalBodySchema,
@@ -128,6 +129,25 @@ export function createP2pRouter({
     }
   );
 
+  router.post(
+    '/rooms/:code/relay',
+    validateParams(roomCodeParamSchema),
+    validateBody(relayBodySchema),
+    (req, res, next) => {
+      try {
+        const result = store.relayPayload(req.params.code as string, req.body.token, {
+          kind: req.body.kind,
+          fileIndex: req.body.fileIndex,
+          seq: req.body.seq,
+          data: req.body.data,
+        });
+        res.status(result.queued ? 200 : 202).json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.delete(
     '/rooms/:code',
     validateParams(roomCodeParamSchema),
@@ -136,6 +156,25 @@ export function createP2pRouter({
       try {
         store.closeRoom(req.params.code as string, req.body.token);
         res.status(204).send();
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/rooms/:code/relay',
+    validateParams(roomCodeParamSchema),
+    validateBody(relayBodySchema),
+    (req, res, next) => {
+      try {
+        const result = store.relayPayload(req.params.code as string, req.body.token, {
+          kind: req.body.kind,
+          fileIndex: req.body.fileIndex,
+          seq: req.body.seq,
+          data: req.body.data,
+        });
+        res.status(result.queued ? 200 : 202).json(result);
       } catch (err) {
         next(err);
       }

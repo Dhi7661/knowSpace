@@ -2,7 +2,12 @@ import { apiFetch } from './api/client';
 
 export const MAX_P2P_FILE_MB = 200;
 export const MAX_P2P_FILE_BYTES = MAX_P2P_FILE_MB * 1024 * 1024;
+export const MAX_P2P_RELAY_MB = 50;
+export const MAX_P2P_RELAY_BYTES = MAX_P2P_RELAY_MB * 1024 * 1024;
+export const MAX_P2P_FILES = 20;
 export const P2P_CHUNK_BYTES = 64 * 1024;
+export const P2P_RELAY_CHUNK_BYTES = 56 * 1024;
+export const P2P_ICE_TIMEOUT_MS = 12_000;
 
 export const P2P_ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
@@ -21,8 +26,15 @@ export interface JoinedP2pRoom {
   expiresAt: string;
 }
 
+export interface P2pBatchMeta {
+  type: 'batch';
+  fileCount: number;
+  totalBytes: number;
+}
+
 export interface P2pFileMeta {
   type: 'meta';
+  fileIndex: number;
   name: string;
   size: number;
   mimeType: string;
@@ -31,10 +43,22 @@ export interface P2pFileMeta {
   encrypted: boolean;
 }
 
+export interface P2pFileEof {
+  type: 'eof';
+  fileIndex: number;
+}
+
 export interface P2pTransferAck {
   type: 'ack';
+  fileIndex: number;
   verified: boolean;
 }
+
+export type P2pControlMessage =
+  | P2pBatchMeta
+  | P2pFileMeta
+  | P2pFileEof
+  | P2pTransferAck;
 
 export async function createP2pRoom() {
   return apiFetch<CreatedP2pRoom>('/api/p2p/rooms', {
@@ -79,7 +103,7 @@ export async function sendP2pSignal(
   roomCode: string,
   body: {
     token: string;
-    type: 'offer' | 'answer' | 'ice';
+    type: 'offer' | 'answer' | 'ice' | 'relay_start';
     payload: Record<string, unknown>;
   }
 ) {
@@ -89,6 +113,25 @@ export async function sendP2pSignal(
   });
 }
 
+export async function sendP2pRelay(
+  roomCode: string,
+  body: {
+    token: string;
+    kind: 'control' | 'chunk';
+    fileIndex?: number;
+    seq?: number;
+    data: string;
+  }
+) {
+  return apiFetch<{ queued: boolean }>(
+    `/api/p2p/rooms/${encodeURIComponent(roomCode)}/relay`,
+    {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }
+  );
+}
+
 export async function closeP2pRoom(roomCode: string, token: string) {
   return apiFetch<void>(`/api/p2p/rooms/${encodeURIComponent(roomCode)}`, {
     method: 'DELETE',
@@ -96,22 +139,37 @@ export async function closeP2pRoom(roomCode: string, token: string) {
   });
 }
 
-function bytesToBase64Url(bytes: Uint8Array): string {
+export function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
   let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
+  const step = 8192;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + step));
   }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  return btoa(binary);
 }
 
-function base64UrlToBytes(str: string): Uint8Array {
-  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
-  const binary = atob(padded);
+export function base64ToArrayBuffer(str: string): ArrayBuffer {
+  const binary = atob(str);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i += 1) {
     bytes[i] = binary.charCodeAt(i);
   }
-  return bytes;
+  return bytes.buffer;
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  return arrayBufferToBase64(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+  )
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+function base64UrlToBytes(str: string): Uint8Array {
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+  return new Uint8Array(base64ToArrayBuffer(padded));
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
