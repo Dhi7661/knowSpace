@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { ApiDocument, listAllDocuments } from '@/lib/api/documents';
+import { ApiError } from '@/lib/api/types';
 import {
   closeP2pRoom,
   computeSha256Hex,
@@ -41,7 +42,9 @@ import {
   P2P_CHUNK_BYTES,
   P2P_ICE_SERVERS,
   P2pFileMeta,
+  P2pPolledEvent,
   P2pTransferAck,
+  pollP2pEvents,
   sendP2pSignal,
 } from '@/lib/p2p';
 
@@ -161,7 +164,8 @@ function DirectShareContent() {
   // Connection refs
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
-  const esRef = useRef<EventSource | null>(null);
+  const pollTimerRef = useRef<number | null>(null);
+  const pollActiveRef = useRef(false);
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([]);
   const roomSessionRef = useRef<{ code: string; token: string } | null>(null);
   const completedRef = useRef(false);
@@ -175,34 +179,94 @@ function DirectShareContent() {
   const transferStartMsRef = useRef(0);
   const lastUiTickRef = useRef(0);
 
-  const cleanupTransport = useCallback(async (notifyServer: boolean) => {
-    if (esRef.current) {
-      esRef.current.close();
-      esRef.current = null;
-    }
-    if (dcRef.current) {
-      try {
-        dcRef.current.close();
-      } catch {
-        // Ignore close errors
-      }
-      dcRef.current = null;
-    }
-    if (pcRef.current) {
-      try {
-        pcRef.current.close();
-      } catch {
-        // Ignore close errors
-      }
-      pcRef.current = null;
-    }
-    pendingIceRef.current = [];
-    const active = roomSessionRef.current;
-    roomSessionRef.current = null;
-    if (notifyServer && active) {
-      await closeP2pRoom(active.code, active.token).catch(() => undefined);
+  const stopSignalingPoll = useCallback(() => {
+    pollActiveRef.current = false;
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
     }
   }, []);
+
+  const cleanupTransport = useCallback(
+    async (notifyServer: boolean) => {
+      stopSignalingPoll();
+      if (dcRef.current) {
+        try {
+          dcRef.current.close();
+        } catch {
+          // Ignore close errors
+        }
+        dcRef.current = null;
+      }
+      if (pcRef.current) {
+        try {
+          pcRef.current.close();
+        } catch {
+          // Ignore close errors
+        }
+        pcRef.current = null;
+      }
+      pendingIceRef.current = [];
+      const active = roomSessionRef.current;
+      roomSessionRef.current = null;
+      if (notifyServer && active) {
+        await closeP2pRoom(active.code, active.token).catch(() => undefined);
+      }
+    },
+    [stopSignalingPoll]
+  );
+
+  const startSignalingPoll = useCallback(
+    (params: {
+      code: string;
+      role: 'sender' | 'receiver';
+      token: string;
+      onEvent: (evt: P2pPolledEvent) => Promise<void>;
+    }) => {
+      stopSignalingPoll();
+      pollActiveRef.current = true;
+      let consecutiveFailures = 0;
+
+      const tick = async () => {
+        if (!pollActiveRef.current) return;
+        try {
+          const data = await pollP2pEvents(params.code, params.role, params.token);
+          if (!pollActiveRef.current) return;
+          consecutiveFailures = 0;
+          for (const evt of data.events) {
+            if (!pollActiveRef.current) return;
+            await params.onEvent(evt);
+          }
+        } catch (err) {
+          if (!pollActiveRef.current) return;
+          const isTerminal =
+            err instanceof ApiError &&
+            (err.status === 400 || err.status === 403 || err.status === 404);
+          consecutiveFailures += 1;
+          if (isTerminal || consecutiveFailures >= 5) {
+            if (!completedRef.current) {
+              setStatus('error');
+              setErrorMessage(
+                err instanceof ApiError
+                  ? err.message
+                  : 'Lost connection to signaling server.'
+              );
+              void cleanupTransport(false);
+            }
+            return;
+          }
+        }
+        if (pollActiveRef.current) {
+          pollTimerRef.current = window.setTimeout(() => {
+            void tick();
+          }, 750);
+        }
+      };
+
+      void tick();
+    },
+    [cleanupTransport, stopSignalingPoll]
+  );
 
   // Read #k= fragment on client mount without triggering synchronous setState in effect
   useEffect(() => {
@@ -389,13 +453,6 @@ function DirectShareContent() {
       setStatus('waiting');
       setStatusNote('Waiting for the receiver to open the link and enter the PIN...');
 
-      const es = new EventSource(
-        `/api/p2p/rooms/${encodeURIComponent(room.roomCode)}/events?role=sender&token=${encodeURIComponent(
-          room.senderToken
-        )}`
-      );
-      esRef.current = es;
-
       const sendFileOverChannel = async (dc: RTCDataChannel) => {
         try {
           setStatus('transferring');
@@ -479,6 +536,7 @@ function DirectShareContent() {
         dcRef.current = dc;
 
         dc.onopen = () => {
+          stopSignalingPoll();
           void sendFileOverChannel(dc);
         };
 
@@ -512,53 +570,44 @@ function DirectShareContent() {
         });
       };
 
-      es.addEventListener('peer_joined', () => {
-        void startPeerOffer().catch((err) => {
-          setStatus('error');
-          setErrorMessage(
-            err instanceof Error ? err.message : 'Unable to start WebRTC connection.'
-          );
-        });
-      });
-
-      es.addEventListener('signal', (evt) => {
-        void (async () => {
-          const pc = pcRef.current;
-          if (!pc) return;
-          const data = JSON.parse((evt as MessageEvent<string>).data) as {
-            type: 'offer' | 'answer' | 'ice';
-            payload: Record<string, unknown>;
-          };
-          if (data.type === 'answer') {
-            await pc.setRemoteDescription(
-              new RTCSessionDescription(data.payload as unknown as RTCSessionDescriptionInit)
-            );
-            await drainPendingIce(pc);
-          } else if (data.type === 'ice') {
-            const candidate = data.payload as unknown as RTCIceCandidateInit;
-            if (pc.remoteDescription) {
-              await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => undefined);
-            } else {
-              pendingIceRef.current.push(candidate);
-            }
+      startSignalingPoll({
+        code: room.roomCode,
+        role: 'sender',
+        token: room.senderToken,
+        onEvent: async (evt) => {
+          if (evt.event === 'peer_joined') {
+            await startPeerOffer();
+            return;
           }
-        })();
+          if (evt.event === 'signal') {
+            const pc = pcRef.current;
+            if (!pc) return;
+            const data = evt.data as {
+              type: 'offer' | 'answer' | 'ice';
+              payload: Record<string, unknown>;
+            };
+            if (data.type === 'answer') {
+              await pc.setRemoteDescription(
+                new RTCSessionDescription(data.payload as unknown as RTCSessionDescriptionInit)
+              );
+              await drainPendingIce(pc);
+            } else if (data.type === 'ice') {
+              const candidate = data.payload as unknown as RTCIceCandidateInit;
+              if (pc.remoteDescription) {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => undefined);
+              } else {
+                pendingIceRef.current.push(candidate);
+              }
+            }
+            return;
+          }
+          if (evt.event === 'room_closed' && !completedRef.current) {
+            setStatus('error');
+            setErrorMessage('This share room expired or was closed.');
+            await cleanupTransport(false);
+          }
+        },
       });
-
-      es.addEventListener('room_closed', () => {
-        if (!completedRef.current) {
-          setStatus('error');
-          setErrorMessage('This share room expired or was closed.');
-          void cleanupTransport(false);
-        }
-      });
-
-      es.onerror = () => {
-        if (!completedRef.current && es.readyState === EventSource.CLOSED) {
-          setStatus('error');
-          setErrorMessage('Lost connection to signaling server.');
-        }
-      };
     } catch (err) {
       setStatus('error');
       setErrorMessage(
@@ -611,16 +660,12 @@ function DirectShareContent() {
       setExpiresAt(joined.expiresAt);
       setStatusNote('PIN verified. Establishing direct encrypted connection...');
 
-      const es = new EventSource(
-        `/api/p2p/rooms/${encodeURIComponent(code)}/events?role=receiver&token=${encodeURIComponent(
-          joined.receiverToken
-        )}`
-      );
-      esRef.current = es;
-
       const setupIncomingChannel = (dc: RTCDataChannel) => {
         dc.binaryType = 'arraybuffer';
         dcRef.current = dc;
+        dc.onopen = () => {
+          stopSignalingPoll();
+        };
 
         dc.onmessage = (msgEvent) => {
           void (async () => {
@@ -739,54 +784,47 @@ function DirectShareContent() {
         return pc;
       };
 
-      es.addEventListener('signal', (evt) => {
-        void (async () => {
-          const data = JSON.parse((evt as MessageEvent<string>).data) as {
-            type: 'offer' | 'answer' | 'ice';
-            payload: Record<string, unknown>;
-          };
-          const pc = ensureReceiverPc();
+      startSignalingPoll({
+        code,
+        role: 'receiver',
+        token: joined.receiverToken,
+        onEvent: async (evt) => {
+          if (evt.event === 'signal') {
+            const data = evt.data as {
+              type: 'offer' | 'answer' | 'ice';
+              payload: Record<string, unknown>;
+            };
+            const pc = ensureReceiverPc();
 
-          if (data.type === 'offer') {
-            await pc.setRemoteDescription(
-              new RTCSessionDescription(data.payload as unknown as RTCSessionDescriptionInit)
-            );
-            await drainPendingIce(pc);
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            await sendP2pSignal(code, {
-              token: joined.receiverToken,
-              type: 'answer',
-              payload: { type: answer.type, sdp: answer.sdp ?? '' },
-            });
-          } else if (data.type === 'ice') {
-            const candidate = data.payload as unknown as RTCIceCandidateInit;
-            if (pc.remoteDescription) {
-              await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => undefined);
-            } else {
-              pendingIceRef.current.push(candidate);
+            if (data.type === 'offer') {
+              await pc.setRemoteDescription(
+                new RTCSessionDescription(data.payload as unknown as RTCSessionDescriptionInit)
+              );
+              await drainPendingIce(pc);
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              await sendP2pSignal(code, {
+                token: joined.receiverToken,
+                type: 'answer',
+                payload: { type: answer.type, sdp: answer.sdp ?? '' },
+              });
+            } else if (data.type === 'ice') {
+              const candidate = data.payload as unknown as RTCIceCandidateInit;
+              if (pc.remoteDescription) {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => undefined);
+              } else {
+                pendingIceRef.current.push(candidate);
+              }
             }
+            return;
           }
-        })().catch((err) => {
-          setStatus('error');
-          setErrorMessage(err instanceof Error ? err.message : 'Signaling error.');
-        });
+          if (evt.event === 'room_closed' && !completedRef.current) {
+            setStatus('error');
+            setErrorMessage('Sender closed the session or the room expired.');
+            await cleanupTransport(false);
+          }
+        },
       });
-
-      es.addEventListener('room_closed', () => {
-        if (!completedRef.current) {
-          setStatus('error');
-          setErrorMessage('Sender closed the session or the room expired.');
-          void cleanupTransport(false);
-        }
-      });
-
-      es.onerror = () => {
-        if (!completedRef.current && es.readyState === EventSource.CLOSED) {
-          setStatus('error');
-          setErrorMessage('Lost signaling connection before transfer completed.');
-        }
-      };
     } catch (err) {
       setStatus('error');
       setErrorMessage(

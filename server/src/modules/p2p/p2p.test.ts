@@ -176,5 +176,52 @@ describe('P2P WebRTC signaling API (ephemeral, unauthenticated)', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it('drains queued signaling events via GET /poll without long-lived streams', async () => {
+    const createRes = await request(app).post('/api/p2p/rooms').set(CSRF);
+    const { roomCode, pin, senderToken } = createRes.body as {
+      roomCode: string;
+      pin: string;
+      senderToken: string;
+    };
+
+    const badPoll = await request(app).get(`/api/p2p/rooms/${roomCode}/poll`);
+    expect(badPoll.status).toBe(400);
+
+    const joinRes = await request(app)
+      .post(`/api/p2p/rooms/${roomCode}/join`)
+      .set(CSRF)
+      .send({ pin });
+    const { receiverToken } = joinRes.body as { receiverToken: string };
+
+    const senderPoll1 = await request(app).get(
+      `/api/p2p/rooms/${roomCode}/poll?role=sender&token=${senderToken}`
+    );
+    expect(senderPoll1.status).toBe(200);
+    expect(senderPoll1.body.role).toBe('sender');
+    expect(senderPoll1.body.events).toHaveLength(1);
+    expect(senderPoll1.body.events[0].event).toBe('peer_joined');
+
+    // Drained queue returns empty on subsequent poll
+    const senderPoll2 = await request(app).get(
+      `/api/p2p/rooms/${roomCode}/poll?role=sender&token=${senderToken}`
+    );
+    expect(senderPoll2.status).toBe(200);
+    expect(senderPoll2.body.events).toHaveLength(0);
+
+    await request(app)
+      .post(`/api/p2p/rooms/${roomCode}/signal`)
+      .set(CSRF)
+      .send({ token: senderToken, type: 'offer', payload: { sdp: 'poll-offer' } });
+
+    const receiverPoll = await request(app).get(
+      `/api/p2p/rooms/${roomCode}/poll?role=receiver&token=${receiverToken}`
+    );
+    expect(receiverPoll.status).toBe(200);
+    expect(receiverPoll.body.role).toBe('receiver');
+    expect(receiverPoll.body.events).toHaveLength(1);
+    expect(receiverPoll.body.events[0].event).toBe('signal');
+    expect(receiverPoll.body.events[0].data.payload.sdp).toBe('poll-offer');
+  });
 });
 

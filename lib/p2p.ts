@@ -52,6 +52,29 @@ export async function joinP2pRoom(roomCode: string, pin: string) {
   );
 }
 
+export interface P2pPolledEvent {
+  event: string;
+  data: Record<string, unknown>;
+}
+
+export interface PolledP2pEvents {
+  role: 'sender' | 'receiver';
+  expiresAt: string;
+  events: P2pPolledEvent[];
+}
+
+export async function pollP2pEvents(
+  roomCode: string,
+  role: 'sender' | 'receiver',
+  token: string
+) {
+  return apiFetch<PolledP2pEvents>(
+    `/api/p2p/rooms/${encodeURIComponent(roomCode)}/poll?role=${encodeURIComponent(
+      role
+    )}&token=${encodeURIComponent(token)}`
+  );
+}
+
 export async function sendP2pSignal(
   roomCode: string,
   body: {

@@ -86,6 +86,31 @@ export function createP2pRouter({
     }
   );
 
+  router.get(
+    '/rooms/:code/poll',
+    validateParams(roomCodeParamSchema),
+    (req, res, next) => {
+      try {
+        const parsedQuery = roomEventsQuerySchema.safeParse(req.query);
+        if (!parsedQuery.success) {
+          const msg = parsedQuery.error.issues
+            .map((i) => `${i.path.join('.') || 'query'}: ${i.message}`)
+            .join('; ');
+          return next(new AppError(400, 'VALIDATION_ERROR', msg));
+        }
+        res.setHeader('Cache-Control', 'no-store');
+        const payload = store.pollEvents(
+          req.params.code as string,
+          parsedQuery.data.role,
+          parsedQuery.data.token
+        );
+        res.status(200).json(payload);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   router.post(
     '/rooms/:code/signal',
     validateParams(roomCodeParamSchema),

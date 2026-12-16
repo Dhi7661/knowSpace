@@ -250,6 +250,37 @@ export class P2pRoomStore {
     };
   }
 
+  pollEvents(
+    code: string,
+    role: PeerRole | undefined,
+    token: string
+  ): {
+    role: PeerRole;
+    expiresAt: string;
+    events: Array<{ event: string; data: unknown }>;
+  } {
+    const room = this.getActiveRoom(code);
+    const isSender = tokensEqual(token, room.senderToken);
+    const isReceiver = room.receiverToken ? tokensEqual(token, room.receiverToken) : false;
+
+    if (!isSender && !isReceiver) {
+      throw new AppError(403, 'FORBIDDEN', 'Invalid peer credentials for this share room.');
+    }
+
+    const resolvedRole: PeerRole = isSender ? 'sender' : 'receiver';
+    if (role && role !== resolvedRole) {
+      throw new AppError(403, 'FORBIDDEN', 'Invalid peer role for this share room.');
+    }
+
+    const queue = resolvedRole === 'sender' ? room.senderQueue : room.receiverQueue;
+    const events = queue.splice(0, queue.length);
+    return {
+      role: resolvedRole,
+      expiresAt: new Date(room.expiresAt).toISOString(),
+      events,
+    };
+  }
+
   relaySignal(
     code: string,
     token: string,
