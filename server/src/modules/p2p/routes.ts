@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { AppError } from '../../lib/errors';
 import { validateBody, validateParams } from '../../middleware/validate';
 import {
   closeRoomBodySchema,
@@ -65,11 +66,17 @@ export function createP2pRouter({
     validateParams(roomCodeParamSchema),
     (req, res, next) => {
       try {
-        const parsedQuery = roomEventsQuerySchema.parse(req.query);
+        const parsedQuery = roomEventsQuerySchema.safeParse(req.query);
+        if (!parsedQuery.success) {
+          const msg = parsedQuery.error.issues
+            .map((i) => `${i.path.join('.') || 'query'}: ${i.message}`)
+            .join('; ');
+          return next(new AppError(400, 'VALIDATION_ERROR', msg));
+        }
         const detach = store.attachEventStream(
           req.params.code as string,
-          parsedQuery.role,
-          parsedQuery.token,
+          parsedQuery.data.role,
+          parsedQuery.data.token,
           res
         );
         req.on('close', detach);

@@ -1,3 +1,5 @@
+import http from 'http';
+import { AddressInfo } from 'net';
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../app';
@@ -101,6 +103,78 @@ describe('P2P WebRTC signaling API (ephemeral, unauthenticated)', () => {
       .set(CSRF)
       .send({ pin });
     expect(lockedOut.status).toBe(404);
+  });
+
+  it('streams SSE ready and queued events with optional or explicit role and rejects bad queries with 400', async () => {
+    const createRes = await request(app).post('/api/p2p/rooms').set(CSRF);
+    const { roomCode, pin, senderToken } = createRes.body as {
+      roomCode: string;
+      pin: string;
+      senderToken: string;
+    };
+
+    // Missing token returns 400 VALIDATION_ERROR (never 500)
+    const missingToken = await request(app).get(`/api/p2p/rooms/${roomCode}/events`);
+    expect(missingToken.status).toBe(400);
+
+    // Mismatched explicit role returns 403
+    const wrongRole = await request(app).get(
+      `/api/p2p/rooms/${roomCode}/events?role=receiver&token=${senderToken}`
+    );
+    expect(wrongRole.status).toBe(403);
+
+    // Join as receiver so peer_joined is queued for sender, then send offer so signal is queued for receiver
+    const joinRes = await request(app)
+      .post(`/api/p2p/rooms/${roomCode}/join`)
+      .set(CSRF)
+      .send({ pin });
+    expect(joinRes.status).toBe(200);
+    const { receiverToken } = joinRes.body as { receiverToken: string };
+
+    await request(app)
+      .post(`/api/p2p/rooms/${roomCode}/signal`)
+      .set(CSRF)
+      .send({ token: senderToken, type: 'offer', payload: { sdp: 'offer-sdp' } });
+
+    const server = app.listen(0);
+    const port = (server.address() as AddressInfo).port;
+
+    try {
+      const readFirstSseChunk = (path: string) =>
+        new Promise<{ status: number; body: string }>((resolve, reject) => {
+          const req = http.get(`http://127.0.0.1:${port}${path}`, (res) => {
+            let body = '';
+            res.on('data', (chunk: Buffer) => {
+              body += chunk.toString('utf8');
+              if (body.includes('\n\n') && body.split('\n\n').length >= 3) {
+                req.destroy();
+                resolve({ status: res.statusCode ?? 0, body });
+              }
+            });
+          });
+          req.on('error', reject);
+        });
+
+      // Omit role query param (regression test for previous 500 INTERNAL_ERROR)
+      const senderSse = await readFirstSseChunk(
+        `/api/p2p/rooms/${roomCode}/events?token=${senderToken}`
+      );
+      expect(senderSse.status).toBe(200);
+      expect(senderSse.body).toContain('event: ready');
+      expect(senderSse.body).toContain('"role":"sender"');
+      expect(senderSse.body).toContain('event: peer_joined');
+
+      // Explicit role=receiver receives queued offer signal
+      const receiverSse = await readFirstSseChunk(
+        `/api/p2p/rooms/${roomCode}/events?role=receiver&token=${receiverToken}`
+      );
+      expect(receiverSse.status).toBe(200);
+      expect(receiverSse.body).toContain('event: ready');
+      expect(receiverSse.body).toContain('event: signal');
+      expect(receiverSse.body).toContain('offer-sdp');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });
 
