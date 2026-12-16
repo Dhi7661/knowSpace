@@ -127,7 +127,17 @@ export function createApp({
       queue: ingestionQueue,
     })
   );
-  app.use('/api/documents', createDocumentsRouter({ jwtSecret, storage, queue: ingestionQueue }));
+  app.use(
+    '/api/documents',
+    createDocumentsRouter({
+      jwtSecret,
+      storage,
+      queue: ingestionQueue,
+      embeddings,
+      findRateLimitPerMin: Math.max(chatRateLimitPerMin * 2, 20),
+      isTest,
+    })
+  );
   app.use(
     '/api/documents',
     createDocumentToolsRouter({

@@ -1,15 +1,22 @@
 import path from 'node:path';
 import { NextFunction, Request, Response, Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import multer from 'multer';
+import { EmbeddingClient } from '../../ai/embeddings';
 import { assertNotDemoSampleDocumentDelete } from '../../lib/demo';
 import { AppError } from '../../lib/errors';
 import { StorageAdapter } from '../../lib/storage';
 import { createAuthMiddleware } from '../../middleware/auth';
 import { requireDocumentOwner, requireWorkspaceOwner } from '../../middleware/ownership';
-import { validateParams } from '../../middleware/validate';
+import { validateBody, validateParams } from '../../middleware/validate';
 import { IngestionQueue } from '../ingestion/queue';
 import { workspaceIdParamSchema } from '../workspaces/schema';
-import { documentChunkParamSchema, documentIdParamSchema } from './schema';
+import { findMatchingDocuments } from './find';
+import {
+  documentChunkParamSchema,
+  documentIdParamSchema,
+  findDocumentsSchema,
+} from './schema';
 import {
   deleteDocumentById,
   getDocumentById,
@@ -26,6 +33,9 @@ export interface DocumentsRouterOptions {
   maxUploadMb: number;
   storage: StorageAdapter;
   queue?: IngestionQueue;
+  embeddings?: EmbeddingClient;
+  findRateLimitPerMin?: number;
+  isTest?: boolean;
 }
 
 function createMulterUpload(maxUploadMb: number) {
@@ -122,9 +132,27 @@ export function createDocumentsRouter({
   jwtSecret,
   storage,
   queue,
+  embeddings,
+  findRateLimitPerMin = 20,
+  isTest = false,
 }: Omit<DocumentsRouterOptions, 'maxUploadMb'>) {
   const router = Router();
   const requireAuth = createAuthMiddleware(jwtSecret);
+
+  const findLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: findRateLimitPerMin,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => Boolean(isTest),
+    keyGenerator: (req) => req.user?.id ?? 'anonymous',
+    message: {
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many document search requests. Please wait a moment.',
+      },
+    },
+  });
 
   router.use(requireAuth);
 
@@ -136,6 +164,29 @@ export function createDocumentsRouter({
       next(err);
     }
   });
+
+  router.post(
+    '/find',
+    findLimiter,
+    validateBody(findDocumentsSchema),
+    async (req, res, next) => {
+      try {
+        if (!embeddings) {
+          throw new AppError(503, 'AI_UNAVAILABLE', 'Embedding service is not configured.');
+        }
+        const matches = await findMatchingDocuments({
+          userId: req.user!.id,
+          query: req.body.query,
+          workspaceId: req.body.workspaceId,
+          limit: req.body.limit,
+          embeddings,
+        });
+        res.status(200).json({ matches });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.get(
     '/:id',

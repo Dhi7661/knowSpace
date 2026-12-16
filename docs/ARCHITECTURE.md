@@ -84,7 +84,7 @@ These rows are based on the screen list in the AI Studio project summary. Check 
 | Settings | Keep the account section (profile, delete account). | 1 | M1 |
 | Usage | Build from the generated Settings or a new page. | 13 | Not assigned in plan v1.1 |
 | Notes and bookmarks | Hide or mark "Coming soon". Stretch. | none | none |
-| Search | Hide or mark "Coming soon". Stretch. | none | none |
+| Search (Find Document) | Enabled (`/search`). Hybrid vector + keyword discovery across user workspaces (`POST /api/documents/find`). | Post-v1 | Post-M11 |
 
 ## Known limitations
 

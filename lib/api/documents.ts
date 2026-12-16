@@ -86,3 +86,35 @@ export async function getDocumentChunk(documentId: string, chunkId: string) {
     `/api/documents/${encodeURIComponent(documentId)}/chunks/${encodeURIComponent(chunkId)}`
   );
 }
+
+export interface ApiFoundDocumentSnippet {
+  chunkId: string;
+  locator: string;
+  pageNumber: number | null;
+  excerpt: string;
+  score: number;
+}
+
+export interface ApiFoundDocumentMatch {
+  documentId: string;
+  originalFileName: string;
+  mimeType: string;
+  pageCount: number | null;
+  workspaceId: string;
+  workspaceName: string;
+  summary: string | null;
+  updatedAt: string;
+  score: number;
+  snippets: ApiFoundDocumentSnippet[];
+}
+
+export async function findDocuments(params: {
+  query: string;
+  workspaceId?: string;
+  limit?: number;
+}) {
+  return apiFetch<{ matches: ApiFoundDocumentMatch[] }>('/api/documents/find', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
